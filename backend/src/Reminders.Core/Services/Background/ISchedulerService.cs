@@ -2,5 +2,5 @@
 
 public interface ISchedulerService
 {
-    Task ScheduleDueAsync(CancellationToken cancellation);
+    Task ScheduleDueAsync(CancellationToken cancellationToken);
 }
