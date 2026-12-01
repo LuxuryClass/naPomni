@@ -1,54 +1,8 @@
-.dialog {
-  margin: auto;
-  width: min(clamp(520px, 49vw, 900px), calc(100% - 32px));
-  max-width: none;
-  max-height: calc(100% - 32px);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 0;
-  background: var(--surface);
-  color: var(--text);
-  overflow: auto;
-}
-
-.dialog::backdrop {
-  background: rgb(0 0 0 / 40%);
-}
-
-.panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 90dvh;
-  padding: 20px;
-}
-
-.close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 28px;
-  line-height: 1;
-}
-
-.close:hover {
-  background: var(--hover);
-}
-
 .header {
   display: flex;
   align-items: flex-start;
   gap: clamp(12px, 3vw, 36px);
-  padding: 0 38px 20px 0;
+  padding-bottom: 20px;
   border-bottom: 1px solid var(--border);
 }
 
