@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Reminders.Core.Database;
 using Reminders.Core.Models;
+using Reminders.Core.Repositories;
 
 namespace Reminders.Core;
 
@@ -26,6 +27,9 @@ public static class DependencyInjection
 
         services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<Security.PasswordHasher>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ITeamRepository, TeamRepository>();
+        services.AddScoped<IDeliveryRepository, DeliveryRepository>();
 
         return services;
     }
