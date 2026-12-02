@@ -1,7 +1,8 @@
 import { Pin } from '@skbkontur/react-icons';
 import { Button, Tooltip } from '@skbkontur/react-ui';
 import type { Reminder, Team } from '../../../types';
-import { formatDayLabel, formatTime } from '../../../utils/date';
+import { ReminderDate } from '../ReminderDate/ReminderDate';
+import { formatTime } from '../../../utils/date';
 import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
 import s from './ReminderCard.module.css';
 
@@ -19,22 +20,22 @@ export function ReminderCard({ reminder, team, index, onTogglePin, onOpen }: Pro
   return (
     <article className={s.card} style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
       <button type="button" className={s.main} aria-haspopup="dialog" onClick={() => onOpen(reminder)}>
-        <span className={s.date}>
-          <b>{formatDayLabel(reminder.date)}</b>
-          <span>{formatTime(reminder.date)}</span>
-        </span>
-
+        <ReminderDate date={reminder.date} size="small"/>
         <span className={s.body}>
           <span className={s.title}>
             {reminder.pinned && <Pin size={14} color="#E5484D" />}
             <span>{reminder.title}</span>
           </span>
-          {team && (
-            <span className={s.teamChip}>
-              <TeamLabel name={team.name} color={team.color} />
-            </span>
-          )}
+          <span className={s.teamChip}>
+            {team && (
+              <>
+                <TeamLabel name={team.name} color={team.color} />
+                <span>•</span>
+              </>
+            )}
+            <span>{formatTime(reminder.date)}</span>
           </span>
+        </span>
       </button>
 
       <div className={s.actions}>

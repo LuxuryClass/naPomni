@@ -44,21 +44,6 @@
   outline-offset: -2px;
 }
 
-.date {
-  min-width: 76px;
-  display: flex;
-  flex-direction: column;
-}
-
-.date b {
-  font-size: 14px;
-}
-
-.date span {
-  font-size: 12px;
-  color: var(--muted);
-}
-
 .body {
   flex: 1;
   min-width: 0;

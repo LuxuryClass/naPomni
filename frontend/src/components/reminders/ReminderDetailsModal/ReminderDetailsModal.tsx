@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Button, Modal } from '@skbkontur/react-ui';
 import type { Reminder, Team } from '../../../types';
-import { formatFull, formatTime } from '../../../utils/date';
+import { ReminderDate } from '../ReminderDate/ReminderDate';
 import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
 import s from './ReminderDetailsModal.module.css';
 
@@ -32,10 +32,7 @@ return (
   <Modal onClose={onClose} width={800} aria-labelledby={titleId}>
     <Modal.Header>
       <div className={s.header}>
-        <time className={s.date} dateTime={reminder.date} title={formatFull(reminder.date)}>
-          <b>{date.getDate()}</b>
-          <span>{shortMonth.format(date).replace(/\.$/, '')}</span>
-        </time>
+        <ReminderDate date={reminder.date} size="large"/>
         <div className={s.summary}>
           <h2 id={titleId}>{reminder.title}</h2>
           <span className={elapsed ? `${s.status} ${s.elapsed}` : s.status}>
@@ -43,7 +40,6 @@ return (
           </span>
           <div className={s.metadata}>
             {team && ( <TeamLabel name={team.name} color={team.color} /> )}
-            <span>{formatTime(reminder.date)}</span>
           </div>
         </div>
       </div>
