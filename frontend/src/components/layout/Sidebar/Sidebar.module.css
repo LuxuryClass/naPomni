@@ -6,6 +6,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: Inter;
+  src: url('../../../assets/fonts/Inter-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 .sidebar {
   width: 360px;
   flex-shrink: 0;
@@ -55,7 +63,7 @@
 .teams {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
   padding-left: 20px;
 }
 
@@ -97,6 +105,7 @@
 }
 
 .teamName {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -104,29 +113,54 @@
   color: var(--text);
 }
 
+.teamCount {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-color);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.teamCountValue {
+  line-height: 1;
+  transform: translateY(-1px);
+}
+
 /* Нижняя часть панели */
 .spacer {
   flex: 1;
 }
 
-.row {
+.row,
+.userBtn {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   height: 44px;
-  padding: 0 4px;
   border: none;
   background: transparent;
   border-radius: 12px;
   cursor: pointer;
   color: var(--text);
-  font-size: 14px;
-  white-space: nowrap;
+  font-family: Inter, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
   transition: background-color 0.2s ease;
 }
 
-.row:hover {
+.row:hover,
+.userBtn:hover {
   background: var(--hover);
 }
 
@@ -136,26 +170,13 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
+  transform: translateY(-1px);
 }
 
 .userBtn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  height: 44px;
+  height: 56px;
   margin-top: 6px;
-  padding: 0 4px;
-  border: none;
-  background: transparent;
-  border-radius: 12px;
-  cursor: pointer;
   text-align: left;
-  transition: background-color 0.2s ease;
-}
-
-.userBtn:hover {
-  background: var(--hover);
 }
 
 .avatar {
@@ -164,32 +185,33 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--avatar-from), var(--avatar-to));
+  background: var(--accent);
   color: var(--on-color);
   border-radius: 50%;
-  font-weight: 700;
-  font-size: 13px;
 }
 
 .userMeta {
   display: flex;
   flex-direction: column;
+  gap: 6px;
   min-width: 0;
 }
 
-.userMeta b {
-  font-size: 13px;
-  white-space: nowrap;
-  color: var(--text);
-}
-
+.userMeta b,
 .userMeta small {
-  font-size: 11px;
-  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 170px;
+}
+
+.userMeta b {
+  font-weight: inherit;
+}
+
+.userMeta small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-secondary);
 }
 
 .teamBtn:focus-visible,

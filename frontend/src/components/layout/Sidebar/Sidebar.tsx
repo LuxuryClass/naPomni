@@ -4,6 +4,7 @@ import s from './Sidebar.module.css';
 
 interface Props {
   teams: Team[];
+  reminderCountsByTeam: ReadonlyMap<string, number>;
   activeTeamId: string | null;
   onSelectTeam: (id: string | null) => void;
   user: UserProfile;
@@ -18,9 +19,13 @@ function TeamBadge({ team, size }: { team: Team; size: number }) {
   );
 }
 
-export function Sidebar({ teams, activeTeamId, onSelectTeam, user, onProfile }: Props) {
-  const topTeams = teams.slice(0, 5);
+export function Sidebar({ teams, reminderCountsByTeam, activeTeamId, onSelectTeam, user, onProfile }: Props) {
   const select = (id: string) => onSelectTeam(activeTeamId === id ? null : id);
+  const initials = user.name.trim().split(/\s+/)
+    .slice(0, 2)
+    .map(word => word.charAt(0))
+    .join('')
+    .toUpperCase();
 
   return (
     <aside className={s.sidebar}>
@@ -41,13 +46,20 @@ export function Sidebar({ teams, activeTeamId, onSelectTeam, user, onProfile }: 
 
         {teams.map(team => {
           const active = activeTeamId === team.id;
+          const reminderCount = reminderCountsByTeam.get(team.id) ?? 0;
           const btn = (
             <button
+              type="button"
               className={`${s.teamBtn}${active ? ` ${s.active}` : ''}`}
+              aria-label={`${team.name}. Напоминаний: ${reminderCount}`}
+              aria-pressed={active}
               onClick={() => select(team.id)}
             >
               <TeamBadge team={team} size={41} />
               <span className={s.teamName}>{team.name}</span>
+              <span className={s.teamCount} aria-hidden="true">
+                <span className={s.teamCountValue}>{reminderCount}</span>
+              </span>
             </button>
           );
 
@@ -59,15 +71,15 @@ export function Sidebar({ teams, activeTeamId, onSelectTeam, user, onProfile }: 
 
       <div className={s.spacer} />
 
-      <button className={s.row} onClick={onProfile} title="Настройки профиля">
-        <span className={s.iconSlot}>
-          <Settings size={18} />
+      <button type="button" className={s.row} onClick={onProfile}>
+        <span className={s.iconSlot} aria-hidden="true">
+          <Settings size={36} />
         </span>
-        <span className={s.rowLabel}>Настройки профиля</span>
+        <span>Настройки</span>
       </button>
 
-      <button className={s.userBtn} onClick={onProfile} title={user.name}>
-        <span className={s.avatar}>{user.id}</span>
+      <button type="button" className={s.userBtn} onClick={onProfile} title={user.name}>
+        <span className={s.avatar} aria-hidden="true">{initials}</span>
         <span className={s.userMeta}>
           <b>{user.name}</b>
           <small>{user.email}</small>

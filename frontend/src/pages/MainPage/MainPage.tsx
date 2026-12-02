@@ -51,6 +51,13 @@ export function MainPage() {
   }, [toast]);
 
   const activeTeam = TEAMS.find(t => t.id === activeTeamId) ?? null;
+  const reminderCountsByTeam = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const reminder of items) {
+      counts.set(reminder.teamId, (counts.get(reminder.teamId) ?? 0) + 1);
+    }
+    return counts;
+  }, [items]);
   const viewedReminder = items.find(reminder => reminder.id === viewedId);
   const openDetails = (reminder: Reminder) => setViewedId(reminder.id);
 
@@ -125,6 +132,7 @@ export function MainPage() {
     <div className={s.app}>
       <Sidebar
         teams={TEAMS}
+        reminderCountsByTeam={reminderCountsByTeam}
         activeTeamId={activeTeamId}
         onSelectTeam={setActiveTeamId}
         user={CURRENT_USER}
