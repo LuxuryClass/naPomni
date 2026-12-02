@@ -147,7 +147,7 @@ export function MainPage() {
               </span>
             )}
             <div className={s.spacer} />
-            <Button use="primary" icon={<Add size={14} />} onClick={openCreate}>Добавить напоминание</Button>
+            <Button className="kontur-accent" use="accent" icon={<Add size={14} />} onClick={openCreate}>Добавить напоминание</Button>
           </div>
           <Input
             value={query}
@@ -174,7 +174,7 @@ export function MainPage() {
                 <div className={s.state}>
                   <Calendar size={32} color="#9AA0A8" />
                   <p>{items.length === 0 ? 'Пока нет ни одного напоминания.' : 'Ничего не найдено. Измените запрос или фильтр.'}</p>
-                  <Button use="primary" icon={<Add size={14} />} onClick={openCreate}>Добавить напоминание</Button>
+                  <Button className="kontur-accent" use="accent" icon={<Add size={14} />} onClick={openCreate}>Добавить напоминание</Button>
                 </div>
               ) : (
                 GROUPS.map(({ key, title }) =>

@@ -72,7 +72,7 @@ export function CalendarPanel({ reminders, teams, onOpenReminder }: Props) {
         <span className={s.dayContent}>
           <span>{+props.date.slice(0, 2)}</span>
           {items.length > 0 && (
-            <span className={s.dots}>
+            <span className={props.date === selected ? `${s.dots} ${s.selectedDots}` : s.dots}>
               {items.slice(0, 3).map(r => <i key={r.id} className={s.dot} />)}
             </span>
           )}
@@ -117,7 +117,7 @@ export function CalendarPanel({ reminders, teams, onOpenReminder }: Props) {
         />
       </div>
 
-      <div className={s.konturWrap}>
+      <div className={`${s.konturWrap} kontur-accent`}>
         <Calendar
           ref={calendarRef}
           value={selected}

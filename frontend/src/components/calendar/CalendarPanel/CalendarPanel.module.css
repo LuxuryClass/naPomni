@@ -45,6 +45,10 @@
   background: var(--accent);
 }
 
+.selectedDots .dot {
+  background: var(--on-color);
+}
+
 .dayPanel {
   border-top: 1px solid var(--border);
   padding-top: 12px;

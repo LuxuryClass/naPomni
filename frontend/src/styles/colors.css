@@ -11,6 +11,8 @@
 
   /* Интерактив */
   --accent: #2291FF;
+  --accent-hover: #147DE6;
+  --accent-pressed: #1069C4;
   --hover: #E7E9EE;
   --active: #E2E5EB;
   --scrollbar: #D3D7DD;
@@ -38,4 +40,10 @@
   --team-orange: #D26E00;
   --team-teal: #00BEA2;
   --team-pink: #C50220;
+}
+
+.kontur-accent {
+  --k-color-shape-bold-accent: var(--accent);
+  --k-color-shape-bold-accent-hover: var(--accent-hover);
+  --k-color-shape-bold-accent-pressed: var(--accent-pressed);
 }
