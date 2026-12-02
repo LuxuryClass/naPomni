@@ -26,7 +26,6 @@ interface ToastState {
 
 export function MainPage() {
   const { items, loading, error, reload, create, update, remove, togglePin } = useReminders();
-  const [expanded, setExpanded] = useState(false);
   const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -125,8 +124,6 @@ export function MainPage() {
   return (
     <div className={s.app}>
       <Sidebar
-        expanded={expanded}
-        onToggle={() => setExpanded(v => !v)}
         teams={TEAMS}
         activeTeamId={activeTeamId}
         onSelectTeam={setActiveTeamId}
@@ -134,8 +131,7 @@ export function MainPage() {
         onProfile={() => show('Профиль появится в следующей итерации')}
       />
 
-      {/* Клик по правой части сворачивает раскрытую панель */}
-      <main className={s.content} onClick={() => expanded && setExpanded(false)}>
+      <main className={s.content}>
         <header className={s.header}>
           <div className={s.headerTop}>
             <h1>Напоминания</h1>
