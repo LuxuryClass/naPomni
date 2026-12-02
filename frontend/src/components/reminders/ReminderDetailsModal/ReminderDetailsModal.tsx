@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Button, Modal } from '@skbkontur/react-ui';
 import type { Reminder, Team } from '../../../types';
 import { formatFull, formatTime } from '../../../utils/date';
+import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
 import s from './ReminderDetailsModal.module.css';
 
 const shortMonth = new Intl.DateTimeFormat('ru-RU', { month: 'short' });
@@ -41,7 +42,7 @@ return (
             {elapsed ? 'Время прошло' : 'Ожидает'}
           </span>
           <div className={s.metadata}>
-            {team && <span><i className="dot" style={{ background: team.color }} />{team.name}</span>}
+            {team && ( <TeamLabel name={team.name} color={team.color} /> )}
             <span>{formatTime(reminder.date)}</span>
           </div>
         </div>

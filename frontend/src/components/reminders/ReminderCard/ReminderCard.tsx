@@ -2,6 +2,7 @@ import { Pin } from '@skbkontur/react-icons';
 import { Button, Tooltip } from '@skbkontur/react-ui';
 import type { Reminder, Team } from '../../../types';
 import { formatDayLabel, formatTime } from '../../../utils/date';
+import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
 import s from './ReminderCard.module.css';
 
 interface Props {
@@ -29,9 +30,11 @@ export function ReminderCard({ reminder, team, index, onTogglePin, onOpen }: Pro
             <span>{reminder.title}</span>
           </span>
           {team && (
-            <span className={s.teamChip}><i style={{ background: team.color }} />{team.name}</span>
+            <span className={s.teamChip}>
+              <TeamLabel name={team.name} color={team.color} />
+            </span>
           )}
-        </span>
+          </span>
       </button>
 
       <div className={s.actions}>

@@ -52,14 +52,9 @@
   color: var(--urgent);
 }
 
-.metadata,
-.metadata span {
+.metadata {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.metadata {
   flex: 1 0 100%;
   flex-wrap: wrap;
   gap: 8px 16px;
