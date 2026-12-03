@@ -1,6 +1,6 @@
 // src/pages/MainPage/MainPage.tsx
 import { useEffect, useMemo, useState } from 'react';
-import { Add, Calendar, Delete, Search } from '@skbkontur/react-icons';
+import { Add, Calendar, Search } from '@skbkontur/react-icons';
 import { Button, Input, Loader, Tabs, Toast } from '@skbkontur/react-ui';
 import { CalendarPanel } from '../../components/calendar/CalendarPanel/CalendarPanel';
 import { Sidebar } from '../../components/layout/Sidebar/Sidebar';
@@ -18,6 +18,8 @@ const GROUPS = [
   { key: 'week', title: 'Эта неделя' },
   { key: 'later', title: 'Далее' },
 ] as const;
+
+const ARCHIVE_MONTH_FORMAT = new Intl.DateTimeFormat('ru-RU', { month: 'long' });
 
 type ReminderView = 'active' | 'archive';
 
@@ -53,7 +55,6 @@ export function MainPage() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const activeTeam = TEAMS.find(t => t.id === activeTeamId) ?? null;
   const reminderCountsByTeam = useMemo(() => {
     const counts = new Map<string, number>();
     for (const reminder of items) {
@@ -81,6 +82,26 @@ export function MainPage() {
     groups.archive.reverse();
     return groups;
   }, [visible, today]);
+  const archiveMonths = useMemo(() => {
+    const months = new Map<string, { key: string; title: string; reminders: Reminder[] }>();
+    for (const reminder of grouped.archive) {
+      const date = new Date(reminder.date);
+      const year = date.getFullYear();
+      const key = `${year}-${date.getMonth()}`;
+      let month = months.get(key);
+      if (!month) {
+        const name = ARCHIVE_MONTH_FORMAT.format(date);
+        month = {
+          key,
+          title: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${year}`,
+          reminders: [],
+        };
+        months.set(key, month);
+      }
+      month.reminders.push(reminder);
+    }
+    return [...months.values()];
+  }, [grouped.archive]);
   const activeReminders = useMemo(() => GROUPS.flatMap(({ key }) => grouped[key]), [grouped]);
   const displayedReminders = view === 'archive' ? grouped.archive : activeReminders;
 
@@ -113,10 +134,12 @@ export function MainPage() {
   };
 
   const handleComplete = async (id: string) => {
+    const reminder = items.find(item => item.id === id);
+    if (!reminder) return;
     try {
-      await update(id, { completed: true });
+      await update(id, { completed: !reminder.completed });
     } catch {
-      show('Не удалось отметить напоминание выполненным');
+      show('Не удалось изменить статус напоминания');
     }
   };
 
@@ -147,13 +170,6 @@ export function MainPage() {
         <header className={s.header}>
           <div className={s.headerTop}>
             <h1>{view === 'archive' ? 'Архив' : 'Все напоминания'}</h1>
-            {activeTeam && (
-              <span className={s.teamFilter}>
-                <i style={{ background: activeTeam.color }} />
-                {activeTeam.name}
-                <button onClick={() => setActiveTeamId(null)} title="Сбросить фильтр"><Delete size={12} /></button>
-              </span>
-            )}
             <div className={s.spacer} />
             <Button className="kontur-accent" use="accent" icon={<Add size={14} />} onClick={openCreate}>Создать напоминание</Button>
           </div>
@@ -161,7 +177,7 @@ export function MainPage() {
             value={query}
             onValueChange={setQuery}
             placeholder="Поиск по напоминаниям"
-            leftIcon={<Search size={14} />}
+            rightIcon={<Search size={24} disableCompensation />}
             width={360}
           />
         </header>
@@ -190,7 +206,12 @@ export function MainPage() {
                     : view === 'archive' ? 'Архив пока пуст.' : 'Пока нет активных напоминаний.'}</p>
                 </div>
               ) : view === 'archive' ? (
-                <div className={s.groupItems}>{renderCards(displayedReminders)}</div>
+                archiveMonths.map(month => (
+                  <section key={month.key}>
+                    <h2 className={s.groupTitle}>{month.title}</h2>
+                    <div className={s.groupItems}>{renderCards(month.reminders)}</div>
+                  </section>
+                ))
               ) : (
                 GROUPS.map(({ key, title }) =>
                   grouped[key].length > 0 && (

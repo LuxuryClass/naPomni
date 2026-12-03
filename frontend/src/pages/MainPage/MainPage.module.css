@@ -45,48 +45,13 @@
 }
 
 .headerTop h1 {
+  font-weight: 700;
   margin: 0;
-  font-size: 24px;
+  font-size: 32px;
 }
 
 .spacer {
   flex: 1;
-}
-
-.teamFilter {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  font-size: 13px;
-}
-
-.teamFilter i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.teamFilter button {
-  border: none;
-  background: none;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  padding: 2px;
-}
-
-.teamFilter button:hover {
-  color: var(--text);
-}
-
-.teamFilter button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .columns {

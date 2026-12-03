@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Reminder } from '../../../types';
 import { getReminderStatus } from '../../../utils/reminderStatus';
 import s from './ReminderStatus.module.css';
@@ -16,57 +16,35 @@ interface Props {
 }
 
 export function ReminderStatus({ reminder, size = 'small', onComplete }: Props) {
-  const statusButton = useRef<HTMLButtonElement>(null);
-  const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const status = getReminderStatus(reminder);
 
-  const showConfirmation = confirming && status !== 'completed';
-  const label = showConfirmation ? 'Выполнить?' : LABELS[status];
-  const unavailable = status === 'completed' || saving;
+  const label = LABELS[status];
 
   const handleClick = async () => {
-    if (unavailable) return;
-    if (!confirming) {
-      setConfirming(true);
-      return;
-    }
+    if (saving) return;
 
     setSaving(true);
     try {
       await onComplete(reminder.id);
     } finally {
       setSaving(false);
-      setConfirming(false);
     }
   };
 
   return (
     <span className={s.controls}>
       <button
-        ref={statusButton}
         type="button"
         className={`${s.status} ${s[status]} ${s[size]}`}
-        aria-label={status === 'completed' || showConfirmation ? label : `${label}. Отметить выполненным`}
-        aria-disabled={unavailable}
+        aria-label={`${label}. ${status === 'completed' ? 'Отменить выполнение' : 'Отметить выполненным'}`}
+        aria-disabled={saving}
+        aria-pressed={status === 'completed'}
         aria-busy={saving}
         onClick={handleClick}
       >
         {label}
       </button>
-      {showConfirmation && (
-        <button
-          type="button"
-          className={s.cancel}
-          disabled={saving}
-          onClick={() => {
-            setConfirming(false);
-            statusButton.current?.focus();
-          }}
-        >
-          Отмена
-        </button>
-      )}
     </span>
   );
 }

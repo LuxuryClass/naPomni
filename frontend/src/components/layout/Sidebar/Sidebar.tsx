@@ -37,9 +37,7 @@ export function Sidebar({ teams, reminderCountsByTeam, activeTeamId, onSelectTea
       </div>
 
       <div className={s.caption}>
-        <span aria-hidden="true">
-          <People size={46} />
-        </span>
+        <People size={40} disableCompensation />
         <span>Все команды</span>
       </div>
 
@@ -73,7 +71,7 @@ export function Sidebar({ teams, reminderCountsByTeam, activeTeamId, onSelectTea
 
       <button type="button" className={s.row} onClick={onProfile}>
         <span className={s.iconSlot} aria-hidden="true">
-          <Settings size={36} />
+          <Settings size={36} disableCompensation />
         </span>
         <span>Настройки</span>
       </button>
