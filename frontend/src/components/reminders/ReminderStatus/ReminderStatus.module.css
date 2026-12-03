@@ -1,0 +1,77 @@
+.controls {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cancel {
+  min-height: 24px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cancel:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.cancel:disabled {
+  cursor: default;
+}
+
+.status {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0 8px;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.small {
+  height: 24px;
+  font-size: 12px;
+}
+
+.large {
+  height: 40px;
+  padding-inline: 14px;
+  font-size: 14px;
+}
+
+.status:not([aria-disabled='true']) {
+  cursor: pointer;
+}
+
+.status:not([aria-disabled='true']):hover {
+  filter: brightness(0.94);
+}
+
+.status:focus-visible,
+.cancel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pending {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.completed {
+  background: var(--accent-pressed);
+  color: var(--on-color);
+}
+
+.overdue {
+  background: var(--urgent);
+  color: var(--on-color);
+}

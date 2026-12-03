@@ -1,7 +1,6 @@
-import { Pin } from '@skbkontur/react-icons';
-import { Button, Tooltip } from '@skbkontur/react-ui';
 import type { Reminder, Team } from '../../../types';
 import { ReminderDate } from '../ReminderDate/ReminderDate';
+import { ReminderStatus } from '../ReminderStatus/ReminderStatus';
 import { formatTime } from '../../../utils/date';
 import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
 import s from './ReminderCard.module.css';
@@ -10,22 +9,17 @@ interface Props {
   reminder: Reminder;
   team?: Team;
   index: number;
-  onTogglePin: (id: string) => void;
   onOpen: (reminder: Reminder) => void;
+  onComplete: (id: string) => Promise<void>;
 }
 
-export function ReminderCard({ reminder, team, index, onTogglePin, onOpen }: Props) {
-  const pinLabel = reminder.pinned ? 'Открепить' : 'Закрепить';
-
+export function ReminderCard({ reminder, team, index, onOpen, onComplete }: Props) {
   return (
     <article className={s.card} style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
       <button type="button" className={s.main} aria-haspopup="dialog" onClick={() => onOpen(reminder)}>
         <ReminderDate date={reminder.date} size="small"/>
         <span className={s.body}>
-          <span className={s.title}>
-            {reminder.pinned && <Pin size={14} color="#E5484D" />}
-            <span>{reminder.title}</span>
-          </span>
+          <span className={s.title}>{reminder.title}</span>
           <span className={s.teamChip}>
             {team && (
               <>
@@ -37,16 +31,8 @@ export function ReminderCard({ reminder, team, index, onTogglePin, onOpen }: Pro
           </span>
         </span>
       </button>
-
-      <div className={s.actions}>
-        <Tooltip pos="top" render={() => pinLabel}>
-          <Button
-            size="small"
-            aria-label={pinLabel}
-            icon={<Pin size={14} color={reminder.pinned ? '#E5484D' : undefined} />}
-            onClick={() => onTogglePin(reminder.id)}
-          />
-        </Tooltip>
+      <div className={s.status}>
+        <ReminderStatus reminder={reminder} onComplete={onComplete} />
       </div>
     </article>
   );

@@ -4,7 +4,7 @@ export interface Reminder {
   description: string;
   date: string;
   teamId: string;
-  pinned: boolean;
+  completed?: boolean;
 }
 
 export interface ReminderDraft {

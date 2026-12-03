@@ -36,11 +36,5 @@ export function useReminders() {
     setItems(prev => prev.filter(x => x.id !== id));
   }, []);
 
-  const togglePin = useCallback(async (id: string) => {
-    const current = items.find(x => x.id === id);
-    if (!current) return;
-    await update(id, { pinned: !current.pinned });
-  }, [items, update]);
-
-  return { items, loading, error, reload, create, update, remove, togglePin };
+  return { items, loading, error, reload, create, update, remove };
 }

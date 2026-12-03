@@ -13,7 +13,7 @@ export async function fetchReminders(): Promise<Reminder[]> {
 
 export async function createReminder(draft: ReminderDraft): Promise<Reminder> {
   await delay();
-  const r: Reminder = { id: uid(), pinned: false, ...draft };
+  const r: Reminder = { id: uid(), ...draft };
   store = [r, ...store];
   return { ...r };
 }

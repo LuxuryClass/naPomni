@@ -7,10 +7,7 @@
 }
 
 .summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 24px;
+  flex: 1;
   min-width: 0;
   padding-top: 6px;
 }
@@ -22,26 +19,36 @@
 }
 
 .status {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 5px 12px;
-  color: var(--text-secondary);
-  font-size: 14px;
-}
-
-.elapsed {
-  border-color: currentColor;
-  color: var(--urgent);
+  flex-shrink: 0;
+  margin-top: 6px;
+  /* Modal.Header уже оставляет 36px до иконки закрытия на десктопе. */
+  margin-inline-end: 14px;
 }
 
 .metadata {
   display: flex;
   align-items: center;
-  flex: 1 0 100%;
-  flex-wrap: wrap;
-  gap: 8px 16px;
+  margin-top: 10px;
   font-size: 14px;
+  font-weight: 400;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 767.98px) {
+  .header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .summary {
+    min-width: min(120px, 100%);
+  }
+
+  .status {
+    margin-inline-start: auto;
+    /* В мобильном Modal.Header до иконки уже оставлено 22px. */
+    margin-inline-end: 28px;
+  }
 }
 
 .description {

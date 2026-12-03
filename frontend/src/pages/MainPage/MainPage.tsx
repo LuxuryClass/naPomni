@@ -1,7 +1,7 @@
 // src/pages/MainPage/MainPage.tsx
 import { useEffect, useMemo, useState } from 'react';
 import { Add, Calendar, Delete, Search } from '@skbkontur/react-icons';
-import { Button, Input, Loader, Toast } from '@skbkontur/react-ui';
+import { Button, Input, Loader, Tabs, Toast } from '@skbkontur/react-ui';
 import { CalendarPanel } from '../../components/calendar/CalendarPanel/CalendarPanel';
 import { Sidebar } from '../../components/layout/Sidebar/Sidebar';
 import { ReminderCard } from '../../components/reminders/ReminderCard/ReminderCard';
@@ -10,7 +10,7 @@ import { ReminderFormModal } from '../../components/reminders/ReminderFormModal/
 import { useReminders } from '../../hooks/useReminders';
 import { CURRENT_USER, TEAMS } from '../../mocks';
 import type { Reminder, ReminderDraft } from '../../types';
-import { getGroup } from '../../utils/date';
+import { getGroup, type ReminderGroup } from '../../utils/date';
 import s from './MainPage.module.css';
 
 const GROUPS = [
@@ -19,15 +19,18 @@ const GROUPS = [
   { key: 'later', title: 'Далее' },
 ] as const;
 
+type ReminderView = 'active' | 'archive';
+
 interface ToastState {
   id: number;
   text: string;
 }
 
 export function MainPage() {
-  const { items, loading, error, reload, create, update, remove, togglePin } = useReminders();
+  const { items, loading, error, reload, create, update, remove } = useReminders();
   const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [view, setView] = useState<ReminderView>('active');
   const [formOpen, setFormOpen] = useState(false);
   const [viewedId, setViewedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Reminder | null>(null);
@@ -70,15 +73,16 @@ export function MainPage() {
   }, [items, activeTeamId, query]);
 
   const grouped = useMemo(() => {
-    const groups: Record<(typeof GROUPS)[number]['key'], Reminder[]> = { today: [], week: [], later: [] };
+    const groups: Record<ReminderGroup, Reminder[]> = { today: [], week: [], later: [], archive: [] };
     const sorted = [...visible].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
     for (const reminder of sorted) {
-      const group = getGroup(reminder, today);
-      if (group !== 'archive') groups[group].push(reminder);
+      groups[getGroup(reminder, today)].push(reminder);
     }
+    groups.archive.reverse();
     return groups;
   }, [visible, today]);
   const activeReminders = useMemo(() => GROUPS.flatMap(({ key }) => grouped[key]), [grouped]);
+  const displayedReminders = view === 'archive' ? grouped.archive : activeReminders;
 
   const openCreate = () => { setEditing(null); setFormOpen(true); };
   const openEdit = (r: Reminder) => { setEditing(r); setFormOpen(true); };
@@ -108,11 +112,11 @@ export function MainPage() {
     }
   };
 
-  const handleTogglePin = async (id: string) => {
+  const handleComplete = async (id: string) => {
     try {
-      await togglePin(id);
+      await update(id, { completed: true });
     } catch {
-      show('Не удалось изменить закрепление');
+      show('Не удалось отметить напоминание выполненным');
     }
   };
 
@@ -123,8 +127,8 @@ export function MainPage() {
         reminder={reminder}
         team={TEAMS.find(team => team.id === reminder.teamId)}
         index={index}
-        onTogglePin={handleTogglePin}
         onOpen={openDetails}
+        onComplete={handleComplete}
       />
     ));
 
@@ -142,7 +146,7 @@ export function MainPage() {
       <main className={s.content}>
         <header className={s.header}>
           <div className={s.headerTop}>
-            <h1>Напоминания</h1>
+            <h1>Все напоминания</h1>
             {activeTeam && (
               <span className={s.teamFilter}>
                 <i style={{ background: activeTeam.color }} />
@@ -151,7 +155,7 @@ export function MainPage() {
               </span>
             )}
             <div className={s.spacer} />
-            <Button className="kontur-accent" use="accent" icon={<Add size={14} />} onClick={openCreate}>Добавить напоминание</Button>
+            <Button className="kontur-accent" use="accent" icon={<Add size={14} />} onClick={openCreate}>Создать напоминание</Button>
           </div>
           <Input
             value={query}
@@ -174,19 +178,24 @@ export function MainPage() {
         ) : (
           <div className={s.columns}>
             <section className={s.list}>
-              {visible.length === 0 ? (
+              <Tabs<ReminderView> value={view} onValueChange={setView} indicatorClassName={s.viewIndicator}>
+                <Tabs.Tab id="active">Активные</Tabs.Tab>
+                <Tabs.Tab id="archive">Архив</Tabs.Tab>
+              </Tabs>
+              {displayedReminders.length === 0 ? (
                 <div className={s.state}>
                   <Calendar size={32} color="#9AA0A8" />
-                  <p>{items.length === 0 ? 'Пока нет ни одного напоминания.' : 'Ничего не найдено. Измените запрос или фильтр.'}</p>
-                  <Button className="kontur-accent" use="accent" icon={<Add size={14} />} onClick={openCreate}>Добавить напоминание</Button>
+                  <p>{query.trim() || activeTeamId
+                    ? 'Ничего не найдено. Измените запрос или фильтр.'
+                    : view === 'archive' ? 'Архив пока пуст.' : 'Пока нет активных напоминаний.'}</p>
                 </div>
+              ) : view === 'archive' ? (
+                <div className={s.groupItems}>{renderCards(displayedReminders)}</div>
               ) : (
                 GROUPS.map(({ key, title }) =>
                   grouped[key].length > 0 && (
                     <section className={key === 'today' ? s.todayGroup : undefined} key={key}>
-                      <h2 className={s.groupTitle}>
-                        {title} <span>{grouped[key].length}</span>
-                      </h2>
+                      <h2 className={s.groupTitle}>{title}</h2>
                       <div className={s.groupItems}>
                         {renderCards(grouped[key])}
                       </div>
@@ -194,9 +203,6 @@ export function MainPage() {
                   ),
                 )
               )}
-              <div>
-                <Button disabled>Архив задач</Button>
-              </div>
             </section>
 
             <CalendarPanel reminders={activeReminders} teams={TEAMS} onOpenReminder={openDetails} />
@@ -211,6 +217,7 @@ export function MainPage() {
           team={TEAMS.find(team => team.id === viewedReminder.teamId)}
           onClose={() => setViewedId(null)}
           onEdit={openEdit}
+          onComplete={handleComplete}
           onDelete={handleDelete}
         />
       )}
