@@ -17,7 +17,7 @@ export function ReminderCard({ reminder, team, index, onOpen, onComplete }: Prop
   return (
     <article className={s.card} style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
       <button type="button" className={s.main} aria-haspopup="dialog" onClick={() => onOpen(reminder)}>
-        <ReminderDate date={reminder.date} size="small"/>
+        <ReminderDate reminder={reminder} size="small" />
         <span className={s.body}>
           <span className={s.title}>{reminder.title}</span>
           <span className={s.teamChip}>

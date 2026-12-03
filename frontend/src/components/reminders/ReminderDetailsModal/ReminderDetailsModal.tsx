@@ -30,7 +30,7 @@ return (
   <Modal onClose={onClose} width={800} aria-labelledby={titleId}>
     <Modal.Header>
       <div className={s.header}>
-        <ReminderDate date={reminder.date} size="large"/>
+        <ReminderDate reminder={reminder} size="large" />
         <div className={s.summary}>
           <h2 id={titleId}>{reminder.title}</h2>
           <div className={s.metadata}>

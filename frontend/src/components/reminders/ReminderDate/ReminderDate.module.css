@@ -7,8 +7,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #f1f1f1;
+  background: var(--rail);
   text-transform: uppercase;
+}
+
+.date[data-status='completed'] {
+  background: var(--completed-date-bg);
+}
+
+.date[data-status='overdue'] {
+  background: var(--overdue-date-bg);
 }
 
 .date span {

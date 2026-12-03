@@ -67,7 +67,7 @@
 }
 
 .completed {
-  background: var(--accent-pressed);
+  background: var(--completed);
   color: var(--on-color);
 }
 

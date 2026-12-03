@@ -19,6 +19,9 @@
   --scrollbar-hover: #B9BFC8;
 
   /* Статусы */
+  --completed: #00A84C;
+  --completed-date-bg: #CCEDD9;
+  --overdue-date-bg: #F3CDD2;
   --urgent: #C50220;
   --urgent-bg: #FFFBFB;
   --urgent-badge: #FDE3E3;
