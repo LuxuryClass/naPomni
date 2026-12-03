@@ -146,7 +146,7 @@ export function MainPage() {
       <main className={s.content}>
         <header className={s.header}>
           <div className={s.headerTop}>
-            <h1>Все напоминания</h1>
+            <h1>{view === 'archive' ? 'Архив' : 'Все напоминания'}</h1>
             {activeTeam && (
               <span className={s.teamFilter}>
                 <i style={{ background: activeTeam.color }} />
@@ -205,7 +205,12 @@ export function MainPage() {
               )}
             </section>
 
-            <CalendarPanel reminders={activeReminders} teams={TEAMS} onOpenReminder={openDetails} />
+            <CalendarPanel
+              reminders={visible}
+              teams={TEAMS}
+              onOpenReminder={openDetails}
+              onCompleteReminder={handleComplete}
+            />
           </div>
         )}
       </main>

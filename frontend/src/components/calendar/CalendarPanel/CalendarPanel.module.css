@@ -1,119 +1,154 @@
 .calendar {
   width: 320px;
+  min-width: 0;
   flex-shrink: 0;
   position: sticky;
   top: 140px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 16px;
 }
 
-.konturWrap {
+.header {
   display: flex;
-  justify-content: center;
-}
-
-.dayContent {
-  position: relative;
-  display: inline-flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
 }
 
-.dots {
-  position: absolute;
-  bottom: 2px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 2px;
+.periodLabel {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+  row-gap: 8px;
+  padding-top: 10px;
+}
+
+.day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 36px);
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.day[data-weekend='true'] {
+  color: var(--urgent);
+}
+
+.day[aria-current='date'],
+.day:hover {
+  background: var(--hover);
+}
+
+.day[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-color);
+}
+
+.day:focus-visible {
+  outline: 2px solid var(--accent-pressed);
+  outline-offset: 2px;
 }
 
 .dot {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  flex-shrink: 0;
-  background: var(--accent);
+  background: var(--text-secondary);
 }
 
-.selectedDots .dot {
+.dot[data-overdue='true'] {
+  background: var(--urgent);
+}
+
+.day[aria-pressed='true'] .dot {
   background: var(--on-color);
 }
 
 .dayPanel {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
+  margin-top: 42px;
 }
 
 .dayTitle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
+  margin: 0 0 14px;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 700;
 }
 
-.dayTitle b { font-size: 13px; }
-.empty { margin: 0; font-size: 13px; color: var(--muted); }
+.empty {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
 
 .list {
+  display: grid;
+  gap: 8px;
   list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 220px;
-  overflow-y: auto;
 }
 
-.list::-webkit-scrollbar { width: 8px; }
-.list::-webkit-scrollbar-thumb { background: #d3d7dd; border-radius: 8px; }
-.list::-webkit-scrollbar-thumb:hover { background: #b9bfc8; }
-
-.listItem {
-  display: flex;
-  align-items: center;
+.reminder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 8px;
-  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.reminderBody {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
   border: 0;
-  border-radius: 4px;
-  padding: 4px;
   background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font-size: 13px;
+  color: var(--text);
   text-align: left;
+  cursor: pointer;
 }
 
-.listItem:hover {
-  background: var(--hover);
-}
-
-.listItem:focus-visible {
+.reminderBody:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
-.listTime { min-width: 40px; color: var(--muted); }
-.listTitle { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reminderTitle {
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
 
-.customHeader {
+.reminderMeta {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
-.konturWrap :global([data-tid="MonthView__header"]) {
-  display: none;
+.description {
+  margin-top: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
-

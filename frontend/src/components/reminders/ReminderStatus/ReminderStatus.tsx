@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Reminder } from '../../../types';
+import { getReminderStatus } from '../../../utils/reminderStatus';
 import s from './ReminderStatus.module.css';
 
 const LABELS = {
@@ -18,12 +19,7 @@ export function ReminderStatus({ reminder, size = 'small', onComplete }: Props) 
   const statusButton = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
-  let status: keyof typeof LABELS = 'pending';
-  if (reminder.completed) {
-    status = 'completed';
-  } else if (Date.parse(reminder.date) < Date.now()) {
-    status = 'overdue';
-  }
+  const status = getReminderStatus(reminder);
 
   const showConfirmation = confirming && status !== 'completed';
   const label = showConfirmation ? 'Выполнить?' : LABELS[status];

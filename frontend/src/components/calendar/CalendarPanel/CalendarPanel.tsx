@@ -1,170 +1,173 @@
-import { type ComponentProps, useMemo, useRef, useState } from 'react';
-import { Button, Calendar, Select, Tooltip } from '@skbkontur/react-ui';
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { Select } from '@skbkontur/react-ui';
 import type { Reminder, Team } from '../../../types';
-import { formatDayTitle, formatTime, parsePickerDate, toPickerValue } from '../../../utils/date';
+import { dayKey, formatDayTitle, formatTime } from '../../../utils/date';
+import { getReminderStatus } from '../../../utils/reminderStatus';
+import { ReminderStatus } from '../../reminders/ReminderStatus/ReminderStatus';
+import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
 import s from './CalendarPanel.module.css';
 
 interface Props {
   reminders: Reminder[];
   teams: Team[];
   onOpenReminder: (reminder: Reminder) => void;
+  onCompleteReminder: (id: string) => Promise<void>;
 }
 
-type DayProps = Parameters<NonNullable<ComponentProps<typeof Calendar>['renderDay']>>[0];
+const MONTHS: [number, string][] = [
+  [0, 'Январь'], [1, 'Февраль'], [2, 'Март'], [3, 'Апрель'],
+  [4, 'Май'], [5, 'Июнь'], [6, 'Июль'], [7, 'Август'],
+  [8, 'Сентябрь'], [9, 'Октябрь'], [10, 'Ноябрь'], [11, 'Декабрь'],
+];
 
-const MONTHS = [
-  [1, 'Январь'], [2, 'Февраль'], [3, 'Март'], [4, 'Апрель'],
-  [5, 'Май'], [6, 'Июнь'], [7, 'Июль'], [8, 'Август'],
-  [9, 'Сентябрь'], [10, 'Октябрь'], [11, 'Ноябрь'], [12, 'Декабрь'],
-] as const;
+const DAY_HEADING = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
+const WEEKDAY = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });
+const DAY_OFFSETS = new Map([
+  ['ArrowLeft', -1], ['ArrowRight', 1], ['ArrowUp', -7], ['ArrowDown', 7],
+]);
 
-export function CalendarPanel({ reminders, teams, onOpenReminder }: Props) {
-  const calendarRef = useRef<Calendar>(null);
-  const [selected, setSelected] = useState(() => toPickerValue(new Date()));
-  
+export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteReminder }: Props) {
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const selectedButton = useRef<HTMLButtonElement>(null);
+  const focusSelectedDay = useRef(false);
   const now = new Date();
   const currentYear = now.getFullYear();
+  const firstYear = currentYear - 5;
+  const lastYear = currentYear + 5;
+  const year = selectedDate.getFullYear();
+  const month = selectedDate.getMonth();
+  const selectedKey = dayKey(selectedDate);
+  const todayKey = dayKey(now);
 
-  // Состояние для кастомной шапки (месяц от 1 до 12)
-  const [viewMonth, setViewMonth] = useState(() => now.getMonth() + 1);
-  const [viewYear, setViewYear] = useState(() => currentYear);
-
-  // Генерируем список лет только в нужном диапазоне (например, ±5 лет)
-  const yearItems = useMemo(() => {
-    const years: number[] = [];
-    for (let y = currentYear - 5; y <= currentYear + 5; y++) {
-      years.push(y);
+  useEffect(() => {
+    if (focusSelectedDay.current) {
+      selectedButton.current?.focus();
+      focusSelectedDay.current = false;
     }
-    return years;
-  }, [currentYear]);
+  }, [selectedDate]);
 
   const byDay = useMemo(() => {
-    const map = new Map<string, Reminder[]>();
-    for (const r of reminders) {
-      const k = toPickerValue(r.date);
-      (map.get(k) ?? map.set(k, []).get(k)!).push(r);
+    const days = new Map<string, Reminder[]>();
+    const sorted = [...reminders].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+    for (const reminder of sorted) {
+      const key = dayKey(new Date(reminder.date));
+      const items = days.get(key);
+      if (items) items.push(reminder);
+      else days.set(key, [reminder]);
     }
-    return map;
+    return days;
   }, [reminders]);
 
-  const teamsMap = new Map(teams.map(t => [t.id, t]));
-  const selectedItems = (byDay.get(selected) ?? []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  const selectedItems = byDay.get(selectedKey) ?? [];
+  const teamsById = new Map(teams.map(team => [team.id, team]));
+  const yearItems = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => firstYear + index);
+  const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  // Переключение месяца или года из кастомной шапки
-  const handleNavigate = (month: number, year: number) => {
-    setViewMonth(month);
-    setViewYear(year);
-    calendarRef.current?.scrollToMonth(month, year);
+  const changeMonth = (nextYear: number, nextMonth: number) => {
+    const lastDay = new Date(nextYear, nextMonth + 1, 0).getDate();
+    setSelectedDate(new Date(nextYear, nextMonth, Math.min(selectedDate.getDate(), lastDay)));
   };
 
-  const goToday = () => {
-    const today = new Date();
-    const m = today.getMonth() + 1;
-    const y = today.getFullYear();
-    setSelected(toPickerValue(today));
-    handleNavigate(m, y);
-  };
+  const handleDayKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const offset = DAY_OFFSETS.get(event.key);
+    if (offset === undefined) return;
+    event.preventDefault();
+    const next = new Date(year, month, selectedDate.getDate() + offset);
+    if (next.getFullYear() < firstYear || next.getFullYear() > lastYear) return;
 
-  const renderDay = (props: DayProps) => {
-    const items = byDay.get(props.date) ?? [];
-    const day = (
-      <Calendar.Day {...props}>
-        <span className={s.dayContent}>
-          <span>{+props.date.slice(0, 2)}</span>
-          {items.length > 0 && (
-            <span className={props.date === selected ? `${s.dots} ${s.selectedDots}` : s.dots}>
-              {items.slice(0, 3).map(r => <i key={r.id} className={s.dot} />)}
-            </span>
-          )}
-        </span>
-      </Calendar.Day>
-    );
-
-    if (!items.length) return day;
-
-    return (
-      <Tooltip
-        pos="top"
-        render={() => (
-          <>
-            {items.slice(0, 4).map(r => <div key={r.id}>{formatTime(r.date)} — {r.title}</div>)}
-            {items.length > 4 && <div>ещё {items.length - 4}…</div>}
-          </>
-        )}
-      >
-        {day}
-      </Tooltip>
-    );
+    focusSelectedDay.current = true;
+    setSelectedDate(next);
   };
 
   return (
-    <aside className={s.calendar}>
-      {/* Кастомная шапка с ограниченным списком лет */}
-      <div className={s.customHeader}>
+    <aside className={s.calendar} aria-label="Календарь напоминаний">
+      <div className={s.header}>
         <Select<number>
-          width={120}
-          size="small"
-          items={MONTHS as unknown as [number, string][]}
-          value={viewMonth}
-          onValueChange={(m) => handleNavigate(m, viewYear)}
+          aria-label="Месяц"
+          use="text"
+          items={MONTHS}
+          value={month}
+          renderValue={value => <span className={s.periodLabel}>{MONTHS[value][1]}</span>}
+          onValueChange={value => changeMonth(year, value)}
         />
         <Select<number>
-          width={85}
-          size="small"
+          aria-label="Год"
+          use="text"
           items={yearItems}
-          value={viewYear}
-          onValueChange={(y) => handleNavigate(viewMonth, y)}
+          value={year}
+          renderValue={value => <span className={s.periodLabel}>{value}</span>}
+          onValueChange={value => changeMonth(value, month)}
         />
       </div>
 
-      <div className={`${s.konturWrap} kontur-accent`}>
-        <Calendar
-          ref={calendarRef}
-          value={selected}
-          onValueChange={v => {
-            if (!v) return;
-            setSelected(v);
-            // Синхронизируем шапку, если кликнули по дате соседнего месяца
-            const parsed = parsePickerDate(v);
-            setViewMonth(parsed.getMonth() + 1);
-            setViewYear(parsed.getFullYear());
-          }}
-          minDate={`01.01.${currentYear - 5}`}
-          maxDate={`31.12.${currentYear + 5}`}
-          renderDay={renderDay}
-        />
+      <div className={s.days} role="group" aria-label="Дни текущего месяца">
+        {Array.from({ length: daysInMonth }, (_, index) => {
+          const day = index + 1;
+          const date = new Date(year, month, day);
+          const key = dayKey(date);
+          const items = byDay.get(key) ?? [];
+          const selected = key === selectedKey;
+          const overdue = items.some(reminder => getReminderStatus(reminder, now.getTime()) === 'overdue');
+
+          return (
+            <button
+              key={key}
+              ref={selected ? selectedButton : undefined}
+              type="button"
+              className={s.day}
+              style={day === 1 ? { gridColumnStart: firstWeekday + 1 } : undefined}
+              data-weekend={date.getDay() === 0 || date.getDay() === 6}
+              aria-pressed={selected}
+              aria-current={key === todayKey ? 'date' : undefined}
+              aria-label={items.length ? `${formatDayTitle(date)}. Напоминаний: ${items.length}` : formatDayTitle(date)}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setSelectedDate(date)}
+              onKeyDown={handleDayKeyDown}
+            >
+              {day}
+              {items.length > 0 && <span className={s.dot} data-overdue={overdue} aria-hidden="true" />}
+            </button>
+          );
+        })}
       </div>
 
-      <div className={s.dayPanel}>
-        <div className={s.dayTitle}>
-          <b>{formatDayTitle(parsePickerDate(selected))}</b>
-          <Button size="small" onClick={goToday}>Сегодня</Button>
-        </div>
+      <section className={s.dayPanel}>
+        <h2 className={s.dayTitle}>Задачи на {DAY_HEADING.format(selectedDate)}</h2>
 
-        {!selectedItems.length ? (
+        {selectedItems.length === 0 ? (
           <p className={s.empty}>В этот день напоминаний нет.</p>
         ) : (
           <ul className={s.list}>
-            {selectedItems.map(r => {
-              const team = teamsMap.get(r.teamId);
+            {selectedItems.map(reminder => {
+              const team = teamsById.get(reminder.teamId);
               return (
-                <li key={r.id}>
+                <li className={s.reminder} key={reminder.id}>
                   <button
                     type="button"
-                    className={s.listItem}
+                    className={s.reminderBody}
                     aria-haspopup="dialog"
-                    onClick={() => onOpenReminder(r)}
+                    onClick={() => onOpenReminder(reminder)}
                   >
-                    <span className={s.listTime}>{formatTime(r.date)}</span>
-                    <span className={s.listTitle} title={r.title}>{r.title}</span>
-                    {team && <i className={s.dot} style={{ background: team.color }} title={team.name} />}
+                    <span className={s.reminderTitle}>{reminder.title}</span>
+                    <span className={s.reminderMeta}>
+                      {team && (
+                        <>
+                          <TeamLabel name={team.name} color={team.color} />
+                          <span aria-hidden="true">•</span>
+                        </>
+                      )}
+                      <span>{WEEKDAY.format(new Date(reminder.date))}, {formatTime(reminder.date)}</span>
+                    </span>
+                    {reminder.description && <span className={s.description}>{reminder.description}</span>}
                   </button>
+                  <ReminderStatus reminder={reminder} onComplete={onCompleteReminder} />
                 </li>
               );
             })}
           </ul>
         )}
-      </div>
+      </section>
     </aside>
   );
 }
