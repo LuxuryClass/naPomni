@@ -1,4 +1,5 @@
 import { Settings, People } from '@skbkontur/react-icons';
+import { ScrollContainer } from '@skbkontur/react-ui';
 import type { Team, UserProfile } from '../../../types';
 import s from './Sidebar.module.css';
 
@@ -42,34 +43,33 @@ export function Sidebar({ teams, reminderCountsByTeam, activeTeamId, onSelectTea
         <span>Все команды</span>
       </div>
 
-      <nav className={s.teams}>
+      <div className={s.teamsScroll}>
+        <ScrollContainer showScrollBar="hover">
+          <nav className={s.teams}>
+            {teams.map(team => {
+              const active = activeTeamId === team.id;
+              const reminderCount = reminderCountsByTeam.get(team.id) ?? 0;
 
-        {teams.map(team => {
-          const active = activeTeamId === team.id;
-          const reminderCount = reminderCountsByTeam.get(team.id) ?? 0;
-          const btn = (
-            <button
-              type="button"
-              className={`${s.teamBtn}${active ? ` ${s.active}` : ''}`}
-              aria-label={`${team.name}. Напоминаний: ${reminderCount}`}
-              aria-pressed={active}
-              onClick={() => select(team.id)}
-            >
-              <TeamBadge team={team} size={41} />
-              <span className={s.teamName}>{team.name}</span>
-              <span className={s.teamCount} aria-hidden="true">
-                <span className={s.teamCountValue}>{reminderCount}</span>
-              </span>
-            </button>
-          );
-
-          return (
-            <div key={team.id} className={s.teamWrap}>{btn}</div>
-          );
-        })}
-      </nav>
-
-      <div className={s.spacer} />
+              return (
+                <button
+                  key={team.id}
+                  type="button"
+                  className={`${s.teamBtn}${active ? ` ${s.active}` : ''}`}
+                  aria-label={`${team.name}. Напоминаний: ${reminderCount}`}
+                  aria-pressed={active}
+                  onClick={() => select(team.id)}
+                >
+                  <TeamBadge team={team} size={41} />
+                  <span className={s.teamName}>{team.name}</span>
+                  <span className={s.teamCount} aria-hidden="true">
+                    <span className={s.teamCountValue}>{reminderCount}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </ScrollContainer>
+      </div>
 
       <button type="button" className={s.row} onClick={onProfile}>
         <span className={s.iconSlot} aria-hidden="true">

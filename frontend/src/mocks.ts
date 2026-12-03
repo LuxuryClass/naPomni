@@ -8,6 +8,9 @@ export const TEAMS: Team[] = [
   { id: 'marketing',  name: 'Маркетинг',   short: 'М',  color: 'var(--team-orange)' },
   { id: 'sales',      name: 'Продажи',     short: 'П',  color: 'var(--team-teal)' },
   { id: 'hr',         name: 'HR',          short: 'HR', color: 'var(--team-pink)' },
+  { id: 'hr',         name: 'HR',          short: 'HR', color: 'var(--team-pink)' },
+  { id: 'hr',         name: 'HR',          short: 'HR', color: 'var(--team-pink)' },
+  { id: 'hr',         name: 'HR',          short: 'HR', color: 'var(--team-pink)' },
 ];
 
 export const CURRENT_USER: UserProfile = {
