@@ -6,10 +6,13 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Reminders.Core.Config;
 using Reminders.Core.Database;
+using Reminders.Core.Integrations;
+using Reminders.Core.Integrations.Telegram;
 using Reminders.Core.Models;
 using Reminders.Core.Repositories;
 using Reminders.Core.Services;
 using Reminders.Core.Services.Background;
+using Telegram.Bot;
 
 namespace Reminders.Core;
 
@@ -42,6 +45,31 @@ public static class DependencyInjection
         services.AddScoped<IChannelRepository, ChannelRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<AuthService>();
+        services.AddScoped<UserService>();
+
+        services.TryAddSingleton<ITelegramBotClient>(_ =>
+        {
+            var botToken = configuration["Telegram:BotToken"]?.Trim();
+            if (string.IsNullOrWhiteSpace(botToken))
+            {
+                throw new InvalidOperationException("Не задан Telegram__BotToken.");
+            }
+
+            if (botToken.EndsWith(':'))
+            {
+                throw new InvalidOperationException("Некорректный Telegram__BotToken.");
+            }
+
+            try
+            {
+                return new TelegramBotClient(new TelegramBotClientOptions(botToken) { RetryThreshold = 0 });
+            }
+            catch (ArgumentException)
+            {
+                throw new InvalidOperationException("Некорректный Telegram__BotToken.");
+            }
+        });
+        services.TryAddSingleton<IChannelSender, TelegramSender>();
 
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 

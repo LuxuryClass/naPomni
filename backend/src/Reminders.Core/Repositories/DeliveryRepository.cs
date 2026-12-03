@@ -11,6 +11,7 @@ public class DeliveryRepository : IDeliveryRepository
 
     public DeliveryRepository(RemindersDbContext dbContext)
     {
+        ArgumentNullException.ThrowIfNull(dbContext);
         this.dbContext = dbContext;
     }
 
@@ -20,7 +21,9 @@ public class DeliveryRepository : IDeliveryRepository
     }
 
     public async Task<IReadOnlyList<Delivery>> ClaimDueAsync(
-        DateTime utcNow, DateTime lockedUntilUtc, int batchSize,
+        DateTime utcNow,
+        DateTime lockedUntilUtc,
+        int batchSize,
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
