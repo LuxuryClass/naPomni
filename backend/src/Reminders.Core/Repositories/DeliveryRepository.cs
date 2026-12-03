@@ -26,37 +26,43 @@ public class DeliveryRepository : IDeliveryRepository
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lockedUntilUtc, utcNow);
 
-        return await dbContext.Deliveries.FromSql($"""
-            WITH due AS (
-                SELECT id
-                FROM deliveries
-                WHERE (status = {(int)DeliveryStatus.Pending} AND next_attempt_at <= {utcNow})
-                    OR (status = {(int)DeliveryStatus.Sending} AND locked_until <= {utcNow})
-                ORDER BY next_attempt_at, id
-                LIMIT {batchSize}
-                FOR UPDATE SKIP LOCKED
-            )
-            UPDATE deliveries AS delivery
-            SET status = {(int)DeliveryStatus.Sending},
-                attempts = delivery.attempts + 1,
-                locked_until = {lockedUntilUtc},
-                lease_token = gen_random_uuid()
-            FROM due
-            WHERE delivery.id = due.id
-            RETURNING delivery.*
-            """).AsNoTracking().ToListAsync(cancellationToken);
+        return await dbContext.Deliveries
+            .FromSql($"""
+                WITH due AS (
+                    SELECT id
+                    FROM deliveries
+                    WHERE (status = {(int)DeliveryStatus.Pending} AND next_attempt_at <= {utcNow})
+                        OR (status = {(int)DeliveryStatus.Sending} AND locked_until <= {utcNow})
+                    ORDER BY next_attempt_at, id
+                    LIMIT {batchSize}
+                    FOR UPDATE SKIP LOCKED
+                )
+                UPDATE deliveries AS delivery
+                SET status = {(int)DeliveryStatus.Sending},
+                    attempts = delivery.attempts + 1,
+                    locked_until = {lockedUntilUtc},
+                    lease_token = gen_random_uuid()
+                FROM due
+                WHERE delivery.id = due.id
+                RETURNING delivery.*
+                """)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<bool> TryMarkDeliveredAsync(
         Guid deliveryId, Guid leaseToken, DateTime deliveredAtUtc,
         CancellationToken cancellationToken)
     {
-        var updatedCount = await FindClaim(deliveryId, leaseToken).ExecuteUpdateAsync(setters => setters
-            .SetProperty(delivery => delivery.Status, DeliveryStatus.Delivered)
-            .SetProperty(delivery => delivery.DeliveredAt, deliveredAtUtc)
-            .SetProperty(delivery => delivery.LastError, (string?)null)
-            .SetProperty(delivery => delivery.LockedUntil, (DateTime?)null)
-            .SetProperty(delivery => delivery.LeaseToken, (Guid?)null), cancellationToken);
+        var updatedCount = await FindClaim(deliveryId, leaseToken)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(delivery => delivery.Status, DeliveryStatus.Delivered)
+                    .SetProperty(delivery => delivery.DeliveredAt, deliveredAtUtc)
+                    .SetProperty(delivery => delivery.LastError, (string?)null)
+                    .SetProperty(delivery => delivery.LockedUntil, (DateTime?)null)
+                    .SetProperty(delivery => delivery.LeaseToken, (Guid?)null),
+                cancellationToken);
 
         return updatedCount == 1;
     }
@@ -65,12 +71,15 @@ public class DeliveryRepository : IDeliveryRepository
         Guid deliveryId, Guid leaseToken, DateTime nextAttemptAtUtc,
         string error, CancellationToken cancellationToken)
     {
-        var updatedCount = await FindClaim(deliveryId, leaseToken).ExecuteUpdateAsync(setters => setters
-            .SetProperty(delivery => delivery.Status, DeliveryStatus.Pending)
-            .SetProperty(delivery => delivery.NextAttemptAt, nextAttemptAtUtc)
-            .SetProperty(delivery => delivery.LastError, error)
-            .SetProperty(delivery => delivery.LockedUntil, (DateTime?)null)
-            .SetProperty(delivery => delivery.LeaseToken, (Guid?)null), cancellationToken);
+        var updatedCount = await FindClaim(deliveryId, leaseToken)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(delivery => delivery.Status, DeliveryStatus.Pending)
+                    .SetProperty(delivery => delivery.NextAttemptAt, nextAttemptAtUtc)
+                    .SetProperty(delivery => delivery.LastError, error)
+                    .SetProperty(delivery => delivery.LockedUntil, (DateTime?)null)
+                    .SetProperty(delivery => delivery.LeaseToken, (Guid?)null),
+                cancellationToken);
 
         return updatedCount == 1;
     }
@@ -79,11 +88,14 @@ public class DeliveryRepository : IDeliveryRepository
         Guid deliveryId, Guid leaseToken, string error,
         CancellationToken cancellationToken)
     {
-        var updatedCount = await FindClaim(deliveryId, leaseToken).ExecuteUpdateAsync(setters => setters
-            .SetProperty(delivery => delivery.Status, DeliveryStatus.Failed)
-            .SetProperty(delivery => delivery.LastError, error)
-            .SetProperty(delivery => delivery.LockedUntil, (DateTime?)null)
-            .SetProperty(delivery => delivery.LeaseToken, (Guid?)null), cancellationToken);
+        var updatedCount = await FindClaim(deliveryId, leaseToken)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(delivery => delivery.Status, DeliveryStatus.Failed)
+                    .SetProperty(delivery => delivery.LastError, error)
+                    .SetProperty(delivery => delivery.LockedUntil, (DateTime?)null)
+                    .SetProperty(delivery => delivery.LeaseToken, (Guid?)null),
+                cancellationToken);
 
         return updatedCount == 1;
     }
@@ -94,7 +106,8 @@ public class DeliveryRepository : IDeliveryRepository
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
 
-        return await dbContext.Deliveries.AsNoTracking()
+        return await dbContext.Deliveries
+            .AsNoTracking()
             .Where(delivery => delivery.TeamId == teamId && delivery.ScheduledAt >= fromUtc)
             .OrderByDescending(delivery => delivery.ScheduledAt)
             .ThenByDescending(delivery => delivery.Id)
@@ -105,7 +118,8 @@ public class DeliveryRepository : IDeliveryRepository
     private IQueryable<Delivery> FindClaim(Guid deliveryId, Guid leaseToken)
     {
         return dbContext.Deliveries.Where(delivery =>
-            delivery.Id == deliveryId && delivery.Status == DeliveryStatus.Sending &&
-            delivery.LeaseToken == leaseToken);
+            delivery.Id == deliveryId
+            && delivery.Status == DeliveryStatus.Sending
+            && delivery.LeaseToken == leaseToken);
     }
 }

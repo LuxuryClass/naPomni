@@ -8,6 +8,7 @@ using Reminders.Core.Config;
 using Reminders.Core.Database;
 using Reminders.Core.Models;
 using Reminders.Core.Repositories;
+using Reminders.Core.Services;
 using Reminders.Core.Services.Background;
 
 namespace Reminders.Core;
@@ -26,7 +27,8 @@ public static class DependencyInjection
         }
 
         services.AddDbContext<RemindersDbContext>(options =>
-            options.UseNpgsql(connectionString)
+            options
+                .UseNpgsql(connectionString)
                 .UseSnakeCaseNamingConvention()
         );
 
@@ -39,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IReminderRepository, ReminderRepository>();
         services.AddScoped<IChannelRepository, ChannelRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<AuthService>();
 
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 

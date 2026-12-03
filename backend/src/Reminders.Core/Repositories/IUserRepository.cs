@@ -9,4 +9,6 @@ public interface IUserRepository
     Task<User?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken);
 
     void Add(User user);
+
+    void DiscardPendingAdd(User user);
 }

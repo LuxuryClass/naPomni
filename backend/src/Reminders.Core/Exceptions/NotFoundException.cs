@@ -1,4 +1,4 @@
-using Reminders.Core.Exceptions;
+namespace Reminders.Core.Exceptions;
 
 public sealed class NotFoundException : AppException
 {

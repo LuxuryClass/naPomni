@@ -7,16 +7,16 @@ public static class PostgresConnectionString
 {
     public static string? FromConfiguration(IConfiguration configuration)
     {
-        var value = configuration["databaseUrl"];
-        if (string.IsNullOrWhiteSpace(value))
+        var connectionString = configuration["databaseUrl"];
+        if (string.IsNullOrWhiteSpace(connectionString))
             return null;
 
-        if (!value.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
-            !value.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        if (!connectionString.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+            && !connectionString.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
         {
             try
             {
-                return new NpgsqlConnectionStringBuilder(value).ConnectionString;
+                return new NpgsqlConnectionStringBuilder(connectionString).ConnectionString;
             }
             catch (ArgumentException)
             {
@@ -24,13 +24,15 @@ public static class PostgresConnectionString
             }
         }
 
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
-            string.IsNullOrEmpty(uri.Host))
+        if (!Uri.TryCreate(connectionString, UriKind.Absolute, out var uri)
+            || string.IsNullOrEmpty(uri.Host))
         {
             throw new InvalidOperationException("Некорректный адрес PostgreSQL в databaseUrl.");
         }
 
-        var credentials = uri.GetComponents(UriComponents.UserInfo, UriFormat.UriEscaped).Split(':', 2);
+        var credentials = uri
+            .GetComponents(UriComponents.UserInfo, UriFormat.UriEscaped)
+            .Split(':', 2);
         var builder = new NpgsqlConnectionStringBuilder
         {
             Host = uri.Host,
@@ -46,23 +48,32 @@ public static class PostgresConnectionString
         if (credentials.Length > 1)
             builder.Password = Uri.UnescapeDataString(credentials[1]);
 
-        foreach (var item in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        var queryParameters = uri.Query
+            .TrimStart('?')
+            .Split('&', StringSplitOptions.RemoveEmptyEntries);
+
+        foreach (var queryParameter in queryParameters)
         {
-            var parameter = item.Split('=', 2);
-            if (parameter.Length != 2)
+            var parameterParts = queryParameter.Split('=', 2);
+            if (parameterParts.Length != 2)
                 throw new InvalidOperationException("Некорректный параметр PostgreSQL в databaseUrl.");
 
-            var name = Uri.UnescapeDataString(parameter[0]).Replace('_', ' ');
-            var parameterValue = Uri.UnescapeDataString(parameter[1]);
+            var parameterName = Uri
+                .UnescapeDataString(parameterParts[0])
+                .Replace('_', ' ');
+            var parameterValue = Uri.UnescapeDataString(parameterParts[1]);
 
             try
             {
-                if (name.Equals("sslmode", StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals("ssl mode", StringComparison.OrdinalIgnoreCase))
+                if (parameterName.Equals("sslmode", StringComparison.OrdinalIgnoreCase)
+                    || parameterName.Equals("ssl mode", StringComparison.OrdinalIgnoreCase))
                 {
-                    var mode = parameterValue.Replace("-", "").Replace("_", "");
-                    if (mode.Any(char.IsDigit) || !Enum.TryParse<SslMode>(mode, ignoreCase: true, out var sslMode) ||
-                        !Enum.IsDefined(sslMode))
+                    var normalizedMode = parameterValue
+                        .Replace("-", "")
+                        .Replace("_", "");
+                    if (normalizedMode.Any(char.IsDigit)
+                        || !Enum.TryParse<SslMode>(normalizedMode, ignoreCase: true, out var sslMode)
+                        || !Enum.IsDefined(sslMode))
                     {
                         throw new ArgumentException("Некорректный режим SSL.");
                     }
@@ -71,14 +82,14 @@ public static class PostgresConnectionString
                 }
                 else
                 {
-                    var option = name.ToLowerInvariant() switch
+                    var optionName = parameterName.ToLowerInvariant() switch
                     {
                         "sslrootcert" => "Root Certificate",
                         "sslcert" => "SSL Certificate",
                         "sslkey" => "SSL Key",
-                        _ => name
+                        _ => parameterName
                     };
-                    builder[option] = parameterValue;
+                    builder[optionName] = parameterValue;
                 }
             }
             catch (ArgumentException)

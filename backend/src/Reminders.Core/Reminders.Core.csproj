@@ -5,6 +5,10 @@
     Не зависит от ASP.NET целиком: Worker остаётся лёгким и запускается на runtime-образе без ASP.NET.
   -->
 
+  <ItemGroup>
+    <Compile Remove="Security\SecretProtector.cs" />
+  </ItemGroup>
+
   <ItemGroup Label="Database">
     <!-- EF Core + PostgreSQL; uint Version маппится на системный столбец xmin через IsRowVersion() -->
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
