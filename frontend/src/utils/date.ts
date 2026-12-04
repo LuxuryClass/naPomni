@@ -61,11 +61,11 @@ export function parsePickerDate(value: string): Date {
   return new Date(year, month - 1, day);
 }
 
-export function fromPickerValue(value: string, hour = 10): string | null {
+export function fromPickerValue(  value: string, hour = 10, minute = 0): string | null {
   const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value.trim());
   if (!m) return null;
   const day = +m[1], month = +m[2], year = +m[3];
-  const d = new Date(year, month - 1, day, hour, 0, 0, 0);
+  const d = new Date(year, month - 1, day, hour, minute, 0, 0);
   if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
   return d.toISOString();
 }

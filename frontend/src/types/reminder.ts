@@ -1,3 +1,5 @@
+import type { RepeatUnit } from './enums';
+
 export interface Reminder {
   id: string;
   title: string;
@@ -5,6 +7,8 @@ export interface Reminder {
   date: string;
   teamId: string;
   completed?: boolean;
+  repeatEvery?: number | null;
+  repeatUnit?: RepeatUnit | null;
 }
 
 export interface ReminderDraft {
@@ -12,4 +16,6 @@ export interface ReminderDraft {
   description: string;
   date: string;
   teamId: string;
+  repeatEvery?: number | null;
+  repeatUnit?: RepeatUnit | null;
 }

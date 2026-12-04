@@ -1,5 +1,5 @@
 // src/mocks.ts
-import type { Reminder, Team, UserProfile } from './types';
+import type { ChannelTarget, Reminder, Team, UserProfile } from './types';
 
 export const TEAMS: Team[] = [
   { id: 'platform',   name: 'Платформа',   short: 'П',  color: 'var(--team-blue)' },
@@ -17,6 +17,17 @@ export const CURRENT_USER: UserProfile = {
   name: 'Абоба',
   email: 'aboba@kontur.ru',
   id: '1',
+};
+
+// Демонстрационные чаты для проверки формы; реальные подключения пока не загружаются.
+export const CHANNELS_BY_TEAM: Record<string, ChannelTarget[]> = {
+  platform: [
+    { channelTargetId: 'platform-general', type: 'Telegram', title: 'Платформа — общий чат', errorMessage: null },
+    { channelTargetId: 'platform-duty', type: 'Telegram', title: 'Платформа — дежурные', errorMessage: null },
+  ],
+  it: [
+    { channelTargetId: 'it-general', type: 'Telegram', title: 'ИТ — общий чат', errorMessage: null },
+  ],
 };
 
 const at = (days: number, hour: number, minute = 0): string => {
