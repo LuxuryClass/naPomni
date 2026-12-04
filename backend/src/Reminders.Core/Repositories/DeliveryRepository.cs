@@ -103,6 +103,36 @@ public class DeliveryRepository : IDeliveryRepository
         return updatedCount == 1;
     }
 
+    public async Task<bool> TryMarkFailedAndSetBrokenReasonAsync(
+        Guid deliveryId,
+        Guid leaseToken,
+        string error,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+
+        var updatedCount = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            WITH failed_delivery AS (
+                UPDATE deliveries
+                SET status = {(int)DeliveryStatus.Failed},
+                    last_error = {error},
+                    locked_until = NULL,
+                    lease_token = NULL
+                WHERE id = {deliveryId}
+                    AND status = {(int)DeliveryStatus.Sending}
+                    AND lease_token = {leaseToken}
+                RETURNING team_id, target_id, last_error
+            )
+            UPDATE channel_targets AS target
+            SET broken_reason = failed.last_error
+            FROM failed_delivery AS failed
+            WHERE target.team_id = failed.team_id
+                AND target.id = failed.target_id
+            """, cancellationToken);
+
+        return updatedCount == 1;
+    }
+
     public async Task<IReadOnlyList<Delivery>> ListHistoryAsync(
         Guid teamId, DateTime fromUtc, int limit,
         CancellationToken cancellationToken)

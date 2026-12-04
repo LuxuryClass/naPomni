@@ -22,6 +22,12 @@ public interface IDeliveryRepository
         Guid deliveryId, Guid leaseToken, string error,
         CancellationToken cancellationToken);
 
+    Task<bool> TryMarkFailedAndSetBrokenReasonAsync(
+        Guid deliveryId,
+        Guid leaseToken,
+        string error,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Delivery>> ListHistoryAsync(
         Guid teamId, DateTime fromUtc, int limit,
         CancellationToken cancellationToken);
