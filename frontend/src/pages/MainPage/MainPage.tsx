@@ -1,6 +1,6 @@
 // src/pages/MainPage/MainPage.tsx
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { generatePath, Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ROUTES } from '../../routes';
 import { Add, Calendar, Search } from '@skbkontur/react-icons';
 import { Button, Input, Loader, Tabs, Toast } from '@skbkontur/react-ui';
@@ -8,7 +8,6 @@ import { CalendarPanel } from '../../components/calendar/CalendarPanel/CalendarP
 import { Sidebar } from '../../components/layout/Sidebar/Sidebar';
 import { ReminderCard } from '../../components/reminders/ReminderCard/ReminderCard';
 import { ReminderDetailsModal } from '../../components/reminders/ReminderDetailsModal/ReminderDetailsModal';
-import { ReminderFormModal } from '../../components/reminders/ReminderFormModal/ReminderFormModal';
 import { useReminders } from '../../hooks/useReminders';
 import { CURRENT_USER, TEAMS } from '../../mocks';
 import type { Reminder, ReminderDraft } from '../../types';
@@ -36,9 +35,9 @@ export function MainPage() {
   const activeTeam = TEAMS.find(team => team.id === activeTeamId);
   const [query, setQuery] = useState('');
   const [view, setView] = useState<ReminderView>('active');
-  const [formOpen, setFormOpen] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
   const [viewedId, setViewedId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Reminder | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [today, setToday] = useState(() => new Date());
 
@@ -108,10 +107,13 @@ export function MainPage() {
   const activeReminders = useMemo(() => GROUPS.flatMap(({ key }) => grouped[key]), [grouped]);
   const displayedReminders = view === 'archive' ? grouped.archive : activeReminders;
 
-  const openCreate = () => { setEditing(null); setFormOpen(true); };
-  const openEdit = (r: Reminder) => { setEditing(r); setFormOpen(true); };
+  const openCreate = () => navigate('new', { state: { fromList: location.pathname } });
+  const openEdit = (reminder: Reminder) => {
+    const list = generatePath(ROUTES.teamReminders, { teamId: reminder.teamId });
+    navigate(`${list}/${encodeURIComponent(reminder.id)}/edit`, { state: { fromList: location.pathname } });
+  };
 
-  const handleSubmit = async (draft: ReminderDraft) => {
+  const handleSubmit = async (draft: ReminderDraft, editing?: Reminder) => {
     try {
       if (editing) {
         await update(editing.id, draft);
@@ -253,15 +255,7 @@ export function MainPage() {
         />
       )}
 
-      {formOpen && (
-        <ReminderFormModal
-          teams={TEAMS}
-          initial={editing}
-          defaultTeamId={activeTeamId ?? TEAMS[0].id}
-          onClose={() => setFormOpen(false)}
-          onSubmit={handleSubmit}
-        />
-      )}
+      <Outlet context={{ items, loading, error, handleSubmit }} />
 
       {toast && (
         <Toast key={toast.id} onClose={() => setToast(null)}>

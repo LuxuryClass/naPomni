@@ -13,16 +13,16 @@ interface DestinationFields {
 interface Props {
   teams: Team[];
   initial: (Reminder & DestinationFields) | null;
-  defaultTeamId: string;
+  defaultTeamId?: string;
   onClose: () => void;
   onSubmit: (draft: ReminderDraft & DestinationFields) => Promise<void>;
 }
 
-export function ReminderFormModal({ teams, initial, onClose, onSubmit }: Props) {
+export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSubmit }: Props) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [date, setDate] = useState(initial ? toPickerValue(initial.date) : '');
   const [time, setTime] = useState(initial ? formatTime(initial.date) : '10:00');
-  const [teamId, setTeamId] = useState(initial?.teamId ?? '');
+  const [teamId, setTeamId] = useState(initial?.teamId ?? defaultTeamId ?? '');
   const [channelTargetIds, setChannelTargetIds] = useState<string[]>(initial?.channelTargetIds ?? []);
   const { items: channels, loading: channelsLoading, error: channelsError, reload: reloadChannels } = useChannels(teamId);
   const [description, setDescription] = useState(initial?.description ?? '');
