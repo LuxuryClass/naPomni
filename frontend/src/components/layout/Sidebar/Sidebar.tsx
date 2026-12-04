@@ -1,3 +1,5 @@
+import { generatePath, Link, useParams } from 'react-router-dom';
+import { ROUTES } from '../../../routes';
 import { Settings, People } from '@skbkontur/react-icons';
 import { ScrollContainer } from '@skbkontur/react-ui';
 import type { Team, UserProfile } from '../../../types';
@@ -6,8 +8,6 @@ import s from './Sidebar.module.css';
 interface Props {
   teams: Team[];
   reminderCountsByTeam: ReadonlyMap<string, number>;
-  activeTeamId: string | null;
-  onSelectTeam: (id: string | null) => void;
   user: UserProfile;
   onProfile: () => void;
 }
@@ -20,8 +20,8 @@ function TeamBadge({ team, size }: { team: Team; size: number }) {
   );
 }
 
-export function Sidebar({ teams, reminderCountsByTeam, activeTeamId, onSelectTeam, user, onProfile }: Props) {
-  const select = (id: string) => onSelectTeam(activeTeamId === id ? null : id);
+export function Sidebar({ teams, reminderCountsByTeam, user, onProfile }: Props) {
+  const { teamId } = useParams();
   const initials = user.name.trim().split(/\s+/)
     .slice(0, 2)
     .map(word => word.charAt(0))
@@ -45,24 +45,23 @@ export function Sidebar({ teams, reminderCountsByTeam, activeTeamId, onSelectTea
         <ScrollContainer showScrollBar="hover">
           <nav className={s.teams}>
             {teams.map(team => {
-              const active = activeTeamId === team.id;
+              const selected = team.id === teamId;
               const reminderCount = reminderCountsByTeam.get(team.id) ?? 0;
 
               return (
-                <button
+                <Link
                   key={team.id}
-                  type="button"
-                  className={`${s.teamBtn}${active ? ` ${s.active}` : ''}`}
-                  aria-label={`${team.name}. Напоминаний: ${reminderCount}`}
-                  aria-pressed={active}
-                  onClick={() => select(team.id)}
+                  to={selected ? ROUTES.main : generatePath(ROUTES.teamReminders, { teamId: team.id })}
+                  aria-current={selected ? 'page' : undefined}
+                  className={s.teamBtn}
+                  aria-label={selected ? `${team.name}. Показать все напоминания` : `${team.name}. Напоминаний: ${reminderCount}`}
                 >
                   <TeamBadge team={team} size={41} />
                   <span className={s.teamName}>{team.name}</span>
                   <span className={s.teamCount} aria-hidden="true">
                     <span className={s.teamCountValue}>{reminderCount}</span>
                   </span>
-                </button>
+                </Link>
               );
             })}
           </nav>

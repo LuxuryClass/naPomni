@@ -73,6 +73,8 @@
 }
 
 .teamBtn {
+  text-decoration: none;
+  color: var(--text);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -91,7 +93,7 @@
   background: var(--hover);
 }
 
-.teamBtn.active {
+.teamBtn[aria-current="page"] {
   background: var(--active);
   font-weight: 600;
 }

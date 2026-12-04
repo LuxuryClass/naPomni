@@ -1,5 +1,7 @@
 // src/pages/MainPage/MainPage.tsx
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ROUTES } from '../../routes';
 import { Add, Calendar, Search } from '@skbkontur/react-icons';
 import { Button, Input, Loader, Tabs, Toast } from '@skbkontur/react-ui';
 import { CalendarPanel } from '../../components/calendar/CalendarPanel/CalendarPanel';
@@ -30,7 +32,8 @@ interface ToastState {
 
 export function MainPage() {
   const { items, loading, error, reload, create, update, remove } = useReminders();
-  const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
+  const { teamId: activeTeamId } = useParams();
+  const activeTeam = TEAMS.find(team => team.id === activeTeamId);
   const [query, setQuery] = useState('');
   const [view, setView] = useState<ReminderView>('active');
   const [formOpen, setFormOpen] = useState(false);
@@ -143,6 +146,10 @@ export function MainPage() {
     }
   };
 
+  if (activeTeamId && !activeTeam) {
+    return <main className={s.content}><h1>Команда не найдена</h1><Link to={ROUTES.main}>Все напоминания</Link></main>;
+  }
+
   const renderCards = (reminders: Reminder[]) =>
     reminders.map((reminder, index) => (
       <ReminderCard
@@ -160,8 +167,6 @@ export function MainPage() {
       <Sidebar
         teams={TEAMS}
         reminderCountsByTeam={reminderCountsByTeam}
-        activeTeamId={activeTeamId}
-        onSelectTeam={setActiveTeamId}
         user={CURRENT_USER}
         onProfile={() => show('Профиль появится в следующей итерации')}
       />
@@ -169,7 +174,7 @@ export function MainPage() {
       <main className={s.content}>
         <header className={s.header}>
           <div className={s.headerTop}>
-            <h1>{view === 'archive' ? 'Архив' : 'Все напоминания'}</h1>
+            <h1>{view === 'archive' ? 'Архив' : activeTeam?.name ?? 'Все напоминания'}</h1>
             <div className={s.spacer} />
             <Button className="kontur-accent" use="accent" icon={<Add size={14} />} onClick={openCreate}>Создать напоминание</Button>
           </div>
