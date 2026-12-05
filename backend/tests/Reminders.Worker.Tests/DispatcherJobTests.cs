@@ -1,0 +1,189 @@
+using System.Collections.Concurrent;
+using System.Threading.Channels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Reminders.Core.Integrations;
+using Reminders.Core.Models;
+using Reminders.Core.Repositories;
+using Reminders.Core.Services.Background;
+using Reminders.Core.Utils;
+using Reminders.Worker.Jobs;
+
+namespace Reminders.Worker.Tests;
+
+public class DispatcherJobTests
+{
+    private const int MaxParallelSends = 2;
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public async Task SendsTwoDeliveriesConcurrentlyAndStartsThirdInNextPass()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var timeProvider = new ObservablePollTimeProvider();
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var teamId = Guid.NewGuid();
+        var targets = new[] { "-301", "-302", "-303" }
+            .Select(address => new ChannelTarget
+            {
+                Id = Guid.NewGuid(),
+                TeamId = teamId,
+                Address = address,
+                Type = ChannelType.Telegram
+            })
+            .ToArray();
+        var deliveries = targets.Select(target => new Delivery
+        {
+            Id = Guid.NewGuid(),
+            TeamId = target.TeamId,
+            TargetId = target.Id,
+            Title = "Тестовое напоминание",
+            ScheduledAt = utcNow,
+            Status = DeliveryStatus.Sending,
+            Attempts = 1,
+            LeaseToken = Guid.NewGuid()
+        }).ToArray();
+
+        var pending = new ConcurrentQueue<Delivery>(deliveries);
+        var claimLimits = new ConcurrentQueue<int>();
+        var thirdSaved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var deliveryRepository = Substitute.For<IDeliveryRepository>();
+        deliveryRepository.ClaimDueAsync(
+            Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>()
+        ).Returns(call =>
+        {
+            var limit = call.ArgAt<int>(2);
+            claimLimits.Enqueue(limit);
+
+            var batch = new List<Delivery>();
+            while (batch.Count < limit && pending.TryDequeue(out var delivery))
+            {
+                delivery.LockedUntil = call.ArgAt<DateTime>(1);
+                batch.Add(delivery);
+            }
+
+            return Task.FromResult<IReadOnlyList<Delivery>>(batch);
+        });
+
+        deliveryRepository.TryMarkDeliveredAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>()
+        ).Returns(call =>
+        {
+            if (call.ArgAt<Guid>(0) == deliveries[2].Id)
+                thirdSaved.TrySetResult();
+
+            return true;
+        });
+
+        var channelRepository = Substitute.For<IChannelRepository>();
+        var targetsById = targets.ToDictionary(target => target.Id);
+        channelRepository.FindTargetAsync(teamId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult<ChannelTarget?>(targetsById[call.ArgAt<Guid>(1)]));
+
+        var startedSends = Channel.CreateUnbounded<string>();
+        var finishFirstBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var channelSender = Substitute.For<IChannelSender>();
+        channelSender.SendAsync(
+            Arg.Any<string>(), Arg.Any<ChannelMessage>(), Arg.Any<CancellationToken>()
+        ).Returns(async call =>
+        {
+            var address = call.ArgAt<string>(0);
+            startedSends.Writer.TryWrite(address);
+
+            if (address != targets[2].Address)
+                await finishFirstBatch.Task.WaitAsync(call.ArgAt<CancellationToken>(2));
+
+            return SendResult.Success();
+        });
+
+        var serviceInstances = 0;
+        await using var services = new ServiceCollection()
+            .AddScoped<DispatcherService>(_ =>
+            {
+                Interlocked.Increment(ref serviceInstances);
+                return new DispatcherService(
+                    deliveryRepository,
+                    channelRepository,
+                    channelSender,
+                    timeProvider,
+                    NullLogger<DispatcherService>.Instance,
+                    LeaseDuration,
+                    SendTimeout,
+                    new Uri("https://napomni.example.test")
+                );
+            })
+            .BuildServiceProvider(validateScopes: true);
+
+        using var job = new DispatcherJob(
+            PollInterval,
+            timeProvider,
+            NullLogger<DispatcherJob>.Instance,
+            services.GetRequiredService<IServiceScopeFactory>(),
+            MaxParallelSends
+        );
+
+        Task<string> WaitForSendAsync() => startedSends.Reader.ReadAsync(cancellationToken)
+            .AsTask().WaitAsync(TestTimeout, cancellationToken);
+
+        await job.StartAsync(cancellationToken);
+        try
+        {
+            var firstAddress = await WaitForSendAsync();
+            Assert.Equal(new[] { MaxParallelSends }, claimLimits.ToArray());
+
+            var secondAddress = await WaitForSendAsync();
+            Assert.Equal(
+                new[] { targets[0].Address, targets[1].Address }.Order(),
+                new[] { firstAddress, secondAddress }.Order()
+            );
+            Assert.False(startedSends.Reader.TryPeek(out _));
+            Assert.False(timeProvider.PollStarted.IsCompleted);
+            Assert.Equal(3, Volatile.Read(ref serviceInstances));
+
+            finishFirstBatch.SetResult();
+            await timeProvider.PollStarted.WaitAsync(TestTimeout, cancellationToken);
+
+            Assert.Equal(new[] { MaxParallelSends }, claimLimits.ToArray());
+            Assert.False(startedSends.Reader.TryPeek(out _));
+
+            timeProvider.Advance(PollInterval);
+            Assert.Equal(targets[2].Address, await WaitForSendAsync());
+            await thirdSaved.Task.WaitAsync(TestTimeout, cancellationToken);
+
+            Assert.Equal(new[] { MaxParallelSends, MaxParallelSends }, claimLimits.ToArray());
+            Assert.Equal(5, Volatile.Read(ref serviceInstances));
+        }
+        finally
+        {
+            var stop = job.StopAsync(cancellationToken);
+            finishFirstBatch.TrySetResult();
+            await stop.WaitAsync(TestTimeout, cancellationToken);
+        }
+    }
+
+    private sealed class ObservablePollTimeProvider : FakeTimeProvider
+    {
+        private readonly TaskCompletionSource pollStarted =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task PollStarted => pollStarted.Task;
+
+        public override ITimer CreateTimer(
+            TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+
+            if (dueTime == PollInterval)
+                pollStarted.TrySetResult();
+
+            return timer;
+        }
+    }
+}
