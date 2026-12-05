@@ -6,10 +6,12 @@
 }
 
 .content {
+  --calendar-width: 425px;
+  --column-gap: clamp(32px, 8.333vw, 160px);
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 0 32px 40px;
+  padding: 0 32px 40px 40px;
 }
 
 .content::-webkit-scrollbar {
@@ -31,8 +33,8 @@
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 32px;
-  padding: 24px 0 0px;
+  gap: 29px;
+  padding: 40px 0 0;
   margin-bottom: 26px;
   background: var(--bg);
 }
@@ -55,6 +57,22 @@
   font-weight: 400;
 }
 
+.header input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.search label {
+  height: 36px;
+  padding-block: 0;
+  align-items: center;
+}
+
+.search {
+  width: max(240px, calc(100% - var(--calendar-width) - var(--column-gap)));
+  max-width: 100%;
+}
+
 .createLabel {
   font-size: 16px;
   font-weight: 400;
@@ -71,7 +89,7 @@
 
 .columns {
   display: flex;
-  gap: 160px;
+  gap: var(--column-gap);
   align-items: flex-start;
 }
 
@@ -101,7 +119,7 @@
 .todayGroup {
   border: 1px solid var(--accent);
   border-radius: 14px;
-  padding: 10px;
+  padding: 10px 10px 14px;
 }
 
 .todayGroup .groupTitle {

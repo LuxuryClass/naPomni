@@ -14,8 +14,8 @@
   display: flex;
   align-items: center;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
+  box-shadow: 0 0 3px 1px rgb(0 0 0 / 16%);
   animation: rise 0.3s ease both;
   transition: box-shadow 0.15s ease;
 }
@@ -28,11 +28,11 @@
   display: flex;
   align-items: center;
   flex: 1;
-  gap: 16px;
+  gap: 18px;
   min-width: 0;
   border: 0;
   border-radius: inherit;
-  padding: 14px 16px;
+  padding: 9px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -61,14 +61,15 @@
 .teamChip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 4px;
+  gap: 8px;
+  margin-top: 10px;
   font-size: 14px;
   font-weight: 400;
-  color: var(--muted);
+  color: var(--text);
 }
 
 .status {
   flex-shrink: 0;
-  margin-inline-end: 16px;
+  align-self: flex-start;
+  margin: 16px 20px 0 0;
 }

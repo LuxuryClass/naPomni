@@ -159,17 +159,11 @@
   align-items: center;
   justify-content: center;
   color: #303540;
+  transform: translateY(-2px)
 }
 
 .iconSlot svg {
   flex-shrink: 0;
-}
-
-.iconSlot path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 0.8;
-  stroke-linejoin: round;
 }
 
 .userBtn {

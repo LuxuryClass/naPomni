@@ -178,15 +178,18 @@ export function MainPage() {
           <div className={s.headerTop}>
             <h1>{view === 'archive' ? 'Архив' : activeTeam?.name ?? 'Все напоминания'}</h1>
             <div className={s.spacer} />
-            <Button className="kontur-accent" use="accent" icon={<Add size={14} />} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
+            <Button className="kontur-accent" size="medium" use="accent" icon={<Add size={16} />} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
           </div>
-          <Input
-            value={query}
-            onValueChange={setQuery}
-            placeholder="Поиск по напоминаниям"
-            rightIcon={<Search size={24} disableCompensation />}
-            width={900}
-          />
+          <div className={s.search}>
+            <Input
+              size="medium"
+              value={query}
+              onValueChange={setQuery}
+              placeholder="Найти напоминание"
+              rightIcon={<Search size={20} disableCompensation />}
+              width="100%"
+            />
+          </div>
         </header>
 
         {loading ? (

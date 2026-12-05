@@ -15,17 +15,6 @@
   border-bottom: 1px solid var(--rail);
 }
 
-.header svg {
-  width: 16px;
-  height: 20px;
-  margin-left: 12px;
-  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20' fill='none' stroke='%23555' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 6 4.5-4 4.5 4m-9 8 4.5 4 4.5-4'/%3E%3C/svg%3E");
-}
-
-.header svg path {
-  visibility: hidden;
-}
-
 .periodLabel {
   color: var(--text);
   font-size: 24px;
