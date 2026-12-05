@@ -51,14 +51,10 @@ public static class DependencyInjection
         {
             var botToken = configuration["Telegram:BotToken"]?.Trim();
             if (string.IsNullOrWhiteSpace(botToken))
-            {
                 throw new InvalidOperationException("Не задан Telegram__BotToken.");
-            }
 
             if (botToken.EndsWith(':'))
-            {
                 throw new InvalidOperationException("Некорректный Telegram__BotToken.");
-            }
 
             try
             {

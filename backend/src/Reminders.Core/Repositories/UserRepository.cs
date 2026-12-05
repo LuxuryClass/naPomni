@@ -36,8 +36,6 @@ public class UserRepository : IUserRepository
     {
         var entry = dbContext.Entry(user);
         if (entry.State == EntityState.Added)
-        {
             entry.State = EntityState.Detached;
-        }
     }
 }

@@ -26,9 +26,7 @@ internal static class TelegramErrorMapper
         }
 
         if (apiException is null)
-        {
             return SendResult.TransientFailure("Не удалось получить ответ от Telegram.");
-        }
 
         if (apiException.Parameters?.MigrateToChatId is not null)
         {
@@ -38,9 +36,7 @@ internal static class TelegramErrorMapper
         }
 
         if (IsChatUnavailable(apiException))
-        {
             return SendResult.PermanentFailure("У бота нет доступа к чату.", markTargetBroken: true);
-        }
 
         return SendResult.PermanentFailure($"Telegram отклонил сообщение. Код ошибки {apiException.ErrorCode}.");
     }

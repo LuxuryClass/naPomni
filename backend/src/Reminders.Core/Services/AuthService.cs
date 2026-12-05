@@ -46,9 +46,7 @@ public class AuthService
         ValidateRequest(normalizedRequest);
 
         if (await userRepository.FindByEmailAsync(normalizedRequest.Email, cancellationToken) is not null)
-        {
             throw CreateEmailConflict();
-        }
 
         var user = new User
         {
@@ -104,16 +102,12 @@ public class AuthService
 
         var user = await userRepository.FindByEmailAsync(normalizedRequest.Email, cancellationToken);
         if (user is null || user.DeactivatedAt.HasValue)
-        {
             throw new UnauthorizedException();
-        }
 
         var verificationResult = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, normalizedRequest.Password);
         if (verificationResult is not (PasswordVerificationResult.Success
             or PasswordVerificationResult.SuccessRehashNeeded))
-        {
             throw new UnauthorizedException();
-        }
 
         return CreateUserResponse(user);
     }
@@ -121,9 +115,7 @@ public class AuthService
     private static string NormalizeEmail(string? email)
     {
         if (email?.Any(char.IsControl) ?? false)
-        {
             throw new ValidationException("Email не должен содержать управляющие символы.");
-        }
 
         return email
             ?.Trim()

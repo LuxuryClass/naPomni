@@ -12,9 +12,7 @@ public static class RetryPolicy
         var delay = TimeSpan.FromMinutes(DelayMinutes[delayIndex]);
 
         if (retryAfter is TimeSpan serverDelay && serverDelay > delay)
-        {
             return serverDelay;
-        }
 
         return delay;
     }

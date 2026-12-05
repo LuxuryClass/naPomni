@@ -26,9 +26,7 @@ public static class PostgresConnectionString
 
         if (!Uri.TryCreate(connectionString, UriKind.Absolute, out var uri)
             || string.IsNullOrEmpty(uri.Host))
-        {
             throw new InvalidOperationException("Некорректный адрес PostgreSQL в databaseUrl.");
-        }
 
         var credentials = uri
             .GetComponents(UriComponents.UserInfo, UriFormat.UriEscaped)
@@ -74,9 +72,7 @@ public static class PostgresConnectionString
                     if (normalizedMode.Any(char.IsDigit)
                         || !Enum.TryParse<SslMode>(normalizedMode, ignoreCase: true, out var sslMode)
                         || !Enum.IsDefined(sslMode))
-                    {
                         throw new ArgumentException("Некорректный режим SSL.");
-                    }
 
                     builder.SslMode = sslMode;
                 }

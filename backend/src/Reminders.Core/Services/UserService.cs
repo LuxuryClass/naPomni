@@ -17,9 +17,7 @@ public class UserService
     {
         var user = await userRepository.FindByIdAsync(userId, cancellationToken);
         if (user is null)
-        {
             throw new NotFoundException("Пользователь не найден.");
-        }
 
         return new UserResponse { Id = user.Id, Email = user.Email };
     }

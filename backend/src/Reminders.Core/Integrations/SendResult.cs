@@ -24,9 +24,7 @@ public sealed class SendResult
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(errorMessage);
         if (retryAfter is TimeSpan delay)
-        {
             ArgumentOutOfRangeException.ThrowIfLessThan(delay, TimeSpan.Zero, nameof(retryAfter));
-        }
 
         return new SendResult(SendStatus.TransientFailure, errorMessage, false, retryAfter);
     }
