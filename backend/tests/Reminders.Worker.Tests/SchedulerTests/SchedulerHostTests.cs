@@ -1,5 +1,11 @@
-using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Reminders.Core;
+using Reminders.Core.Config;
 using Reminders.Core.Models;
 using Reminders.Core.Utils;
 using Reminders.Worker.Jobs;
@@ -17,7 +23,7 @@ public class SchedulerHostTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
-    public async Task StartingWorkerSchedulesOnlyTheConfiguredBatch()
+    public async Task StartingSchedulerHostSchedulesOnlyTheConfiguredBatch()
     {
         var testCancellationToken = TestContext.Current.CancellationToken;
         var now = DateTime.UtcNow;
@@ -31,22 +37,15 @@ public class SchedulerHostTests : IClassFixture<PostgresFixture>
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         var cancellationToken = timeout.Token;
 
-        using var worker = StartWorker();
-        var output = worker.StandardOutput.ReadToEndAsync(CancellationToken.None);
-        var errors = worker.StandardError.ReadToEndAsync(CancellationToken.None);
+        using var host = CreateSchedulerHost();
+        await host.StartAsync(cancellationToken);
 
         try
         {
             await using var dbContext = fixture.CreateDbContext();
-
             while (!await dbContext.Deliveries.AnyAsync(
                 delivery => delivery.ReminderId == earlierId, cancellationToken))
             {
-                if (worker.HasExited)
-                    throw new InvalidOperationException(
-                        $"Worker завершился до планирования с кодом {worker.ExitCode}."
-                    );
-
                 await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
             }
 
@@ -69,49 +68,38 @@ public class SchedulerHostTests : IClassFixture<PostgresFixture>
         }
         finally
         {
-            try
-            {
-                if (!worker.HasExited)
-                    worker.Kill(entireProcessTree: true);
-            }
-            catch (InvalidOperationException) when (worker.HasExited)
-            {
-                // Процесс успел завершиться между проверкой и остановкой
-            }
-
-            await worker.WaitForExitAsync(CancellationToken.None)
-                .WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None);
-
-            var logs = await Task.WhenAll(output, errors)
-                .WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
-
-            foreach (var log in logs)
-            {
-                if (!string.IsNullOrWhiteSpace(log))
-                    TestContext.Current.TestOutputHelper?.WriteLine(log);
-            }
+            using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await host.StopAsync(stopTimeout.Token);
         }
     }
 
-    private Process StartWorker()
+    private IHost CreateSchedulerHost()
     {
-        var startInfo = new ProcessStartInfo
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
-            FileName = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
-            WorkingDirectory = AppContext.BaseDirectory,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
+            DisableDefaults = true
+        });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["databaseUrl"] = fixture.ConnectionString,
+            ["Scheduler:BatchSize"] = "1",
+            ["Scheduler:PollInterval"] = "01:00:00"
+        });
 
-        startInfo.ArgumentList.Add(typeof(SchedulerJob).Assembly.Location);
-        startInfo.Environment["databaseUrl"] = fixture.ConnectionString;
-        startInfo.Environment["Scheduler__BatchSize"] = "1";
-        startInfo.Environment["Scheduler__PollInterval"] = "01:00:00";
+        builder.Services.AddCore(builder.Configuration);
+        builder.Services.AddHostedService<SchedulerJob>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<SchedulerOptions>>().Value;
 
-        return Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Не удалось запустить Worker.");
+            return new SchedulerJob(
+                options.PollInterval,
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<SchedulerJob>>(),
+                provider.GetRequiredService<IServiceScopeFactory>()
+            );
+        });
+
+        return builder.Build();
     }
 
     private async Task<(Guid EarlierId, Guid LaterId, Guid[] TargetIds)> SeedRemindersAsync(

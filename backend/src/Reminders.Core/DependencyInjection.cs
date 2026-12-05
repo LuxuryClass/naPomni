@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Reminders.Core.Config;
 using Reminders.Core.Database;
@@ -30,13 +31,8 @@ public static class DependencyInjection
         }
 
         services.AddDbContext<RemindersDbContext>(options =>
-            options
-                .UseNpgsql(connectionString)
-                .UseSnakeCaseNamingConvention()
-        );
-
-        services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
-        services.AddScoped<Security.PasswordHasher>();
+            options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ITeamRepository, TeamRepository>();
@@ -44,11 +40,25 @@ public static class DependencyInjection
         services.AddScoped<IReminderRepository, ReminderRepository>();
         services.AddScoped<IChannelRepository, ChannelRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.AddScoped<Security.PasswordHasher>();
+
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
         services.AddScoped<ReminderService>();
         services.AddScoped<ChannelService>();
+        services.AddSchedulerServices(configuration);
+        services.AddDispatcherServices(configuration);
+        services.AddTelegram(configuration);
 
+        return services;
+    }
+
+    private static void AddTelegram(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
         services.TryAddSingleton<ITelegramBotClient>(_ =>
         {
             var botToken = configuration["Telegram:BotToken"]?.Trim();
@@ -70,15 +80,19 @@ public static class DependencyInjection
         services.TryAddSingleton<IChannelSender, TelegramSender>();
         services.TryAddScoped<IChannelConnector>(provider =>
             new TelegramConnector(provider.GetRequiredService<ITelegramBotClient>));
+    }
 
-        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
-
+    private static void AddSchedulerServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
         services.AddOptions<SchedulerOptions>()
             .Bind(configuration.GetSection(SchedulerOptions.SectionName));
 
         services.AddScoped<ISchedulerService>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<SchedulerOptions>>().Value;
+
             return new SchedulerService(
                 provider.GetRequiredService<IReminderRepository>(),
                 provider.GetRequiredService<IChannelRepository>(),
@@ -88,7 +102,47 @@ public static class DependencyInjection
                 options.BatchSize
             );
         });
+    }
 
-        return services;
+    private static void AddDispatcherServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        const string appBaseUrlError =
+            "Задайте App__BaseUrl как абсолютный HTTP- или HTTPS-адрес приложения.";
+
+        Uri? appBaseUri = null;
+        if (Uri.TryCreate(configuration["App:BaseUrl"], UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        {
+            appBaseUri = uri;
+        }
+
+        services.AddOptions<DispatcherOptions>()
+            .Bind(configuration.GetSection(DispatcherOptions.SectionName))
+            .Validate(
+                options => options.LeaseDuration > TimeSpan.Zero,
+                "Dispatcher:LeaseDuration должен быть больше нуля.")
+            .Validate(
+                options => options.SendTimeout > TimeSpan.Zero,
+                "Dispatcher:SendTimeout должен быть больше нуля.")
+            .Validate(_ => appBaseUri is not null, appBaseUrlError);
+
+        services.AddScoped<DispatcherService>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<DispatcherOptions>>().Value;
+
+            return new DispatcherService(
+                provider.GetRequiredService<IDeliveryRepository>(),
+                provider.GetRequiredService<IChannelRepository>(),
+                provider.GetRequiredService<IReminderRepository>(),
+                provider.GetRequiredService<IChannelSender>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<DispatcherService>>(),
+                options.LeaseDuration,
+                options.SendTimeout,
+                appBaseUri ?? throw new InvalidOperationException(appBaseUrlError)
+            );
+        });
     }
 }
