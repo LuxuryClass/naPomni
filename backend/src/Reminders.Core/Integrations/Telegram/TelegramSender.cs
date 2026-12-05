@@ -1,6 +1,8 @@
 using System.Globalization;
 using Telegram.Bot;
 using Telegram.Bot.Exceptions;
+using Telegram.Bot.Types;
+using Telegram.Bot.Types.Enums;
 
 namespace Reminders.Core.Integrations.Telegram;
 
@@ -32,7 +34,20 @@ public sealed class TelegramSender : IChannelSender
 
         try
         {
-            await botClient.SendMessage(chatId, message.Text, cancellationToken: cancellationToken);
+            var entities = message.TextLink is { } link
+                ? new[]
+                {
+                    new MessageEntity
+                    {
+                        Type = MessageEntityType.TextLink,
+                        Offset = link.Offset,
+                        Length = link.Length,
+                        Url = link.Url.AbsoluteUri
+                    }
+                }
+                : null;
+
+            await botClient.SendMessage(chatId, message.Text, entities: entities, cancellationToken: cancellationToken);
             return SendResult.Success();
         }
         catch (RequestException exception)

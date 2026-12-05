@@ -26,8 +26,10 @@ public class DispatcherJobTests
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var timeProvider = new ObservablePollTimeProvider();
+        timeProvider.SetUtcNow(new DateTimeOffset(2026, 12, 6, 9, 30, 0, TimeSpan.Zero));
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var teamId = Guid.NewGuid();
+        var reminderId = Guid.NewGuid();
         var targets = new[] { "-301", "-302", "-303" }
             .Select(address => new ChannelTarget
             {
@@ -42,6 +44,7 @@ public class DispatcherJobTests
             Id = Guid.NewGuid(),
             TeamId = target.TeamId,
             TargetId = target.Id,
+            ReminderId = target.Id == targets[2].Id ? null : reminderId,
             Title = "Тестовое напоминание",
             ScheduledAt = utcNow,
             Status = DeliveryStatus.Sending,
@@ -86,7 +89,12 @@ public class DispatcherJobTests
         channelRepository.FindTargetAsync(teamId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<ChannelTarget?>(targetsById[call.ArgAt<Guid>(1)]));
 
+        var reminderRepository = Substitute.For<IReminderRepository>();
+        reminderRepository.FindByIdAsync(teamId, reminderId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<Reminder?>(new Reminder { TimeZoneId = "Asia/Yekaterinburg" }));
+
         var startedSends = Channel.CreateUnbounded<string>();
+        var messagesByAddress = new ConcurrentDictionary<string, ChannelMessage>();
         var finishFirstBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var channelSender = Substitute.For<IChannelSender>();
@@ -95,6 +103,7 @@ public class DispatcherJobTests
         ).Returns(async call =>
         {
             var address = call.ArgAt<string>(0);
+            messagesByAddress[address] = call.ArgAt<ChannelMessage>(1);
             startedSends.Writer.TryWrite(address);
 
             if (address != targets[2].Address)
@@ -111,6 +120,7 @@ public class DispatcherJobTests
                 return new DispatcherService(
                     deliveryRepository,
                     channelRepository,
+                    reminderRepository,
                     channelSender,
                     timeProvider,
                     NullLogger<DispatcherService>.Instance,
@@ -159,6 +169,23 @@ public class DispatcherJobTests
 
             Assert.Equal(new[] { MaxParallelSends, MaxParallelSends }, claimLimits.ToArray());
             Assert.Equal(5, Volatile.Read(ref serviceInstances));
+
+            var linkedMessage = messagesByAddress[targets[0].Address];
+            Assert.Equal(
+                "🔔 Напоминание: Тестовое напоминание\n\n🕒 Время: 06.12.2026 14:30\n\n🔗 Открыть в naPomni",
+                linkedMessage.Text
+            );
+            Assert.NotNull(linkedMessage.TextLink);
+            var link = linkedMessage.TextLink.GetValueOrDefault();
+            Assert.Equal($"https://napomni.example.test/teams/{teamId:D}/reminders", link.Url.AbsoluteUri);
+            Assert.Equal("Открыть в naPomni", linkedMessage.Text.Substring(link.Offset, link.Length));
+
+            var unlinkedMessage = messagesByAddress[targets[2].Address];
+            Assert.Equal(
+                "🔔 Напоминание: Тестовое напоминание\n\n🕒 Время: 06.12.2026 09:30 +00:00",
+                unlinkedMessage.Text
+            );
+            Assert.Null(unlinkedMessage.TextLink);
         }
         finally
         {

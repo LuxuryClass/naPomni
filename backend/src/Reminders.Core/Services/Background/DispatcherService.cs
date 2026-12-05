@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
 using Reminders.Core.Integrations;
+using Reminders.Core.Integrations.Telegram;
 using Reminders.Core.Models;
 using Reminders.Core.Repositories;
 using Reminders.Core.Utils;
-using System.Globalization;
 
 namespace Reminders.Core.Services.Background;
 
@@ -11,6 +11,7 @@ public sealed class DispatcherService
 {
     private readonly IDeliveryRepository deliveryRepository;
     private readonly IChannelRepository channelRepository;
+    private readonly IReminderRepository reminderRepository;
     private readonly IChannelSender channelSender;
     private readonly TimeProvider timeProvider;
     private readonly ILogger<DispatcherService> logger;
@@ -21,6 +22,7 @@ public sealed class DispatcherService
     public DispatcherService(
         IDeliveryRepository deliveryRepository,
         IChannelRepository channelRepository,
+        IReminderRepository reminderRepository,
         IChannelSender channelSender,
         TimeProvider timeProvider,
         ILogger<DispatcherService> logger,
@@ -30,6 +32,7 @@ public sealed class DispatcherService
     {
         ArgumentNullException.ThrowIfNull(deliveryRepository);
         ArgumentNullException.ThrowIfNull(channelRepository);
+        ArgumentNullException.ThrowIfNull(reminderRepository);
         ArgumentNullException.ThrowIfNull(channelSender);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
@@ -48,6 +51,7 @@ public sealed class DispatcherService
 
         this.deliveryRepository = deliveryRepository;
         this.channelRepository = channelRepository;
+        this.reminderRepository = reminderRepository;
         this.channelSender = channelSender;
         this.timeProvider = timeProvider;
         this.logger = logger;
@@ -101,8 +105,12 @@ public sealed class DispatcherService
         }
         else
         {
-            var message = CreateMessage(delivery);
-            result = await SendAsync(target.Address, message, remainingLease,cancellationToken);
+            var message = await CreateMessageAsync(delivery, cancellationToken);
+            remainingLease = lockedUntil - timeProvider.GetUtcNow().UtcDateTime;
+            if (remainingLease <= TimeSpan.Zero)
+                return;
+
+            result = await SendAsync(target.Address, message, remainingLease, cancellationToken);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -116,12 +124,24 @@ public sealed class DispatcherService
         }
     }
 
-    private ChannelMessage CreateMessage(Delivery delivery)
+    private async Task<ChannelMessage> CreateMessageAsync(Delivery delivery, CancellationToken cancellationToken)
     {
-        var scheduledAt = delivery.ScheduledAt.ToString("dd.MM.yyyy HH:mm 'UTC'", CultureInfo.InvariantCulture);
-        var remindersUri = new Uri(appBaseUri, $"/teams/{delivery.TeamId:D}/reminders");
+        var scheduledAt = new DateTimeOffset(delivery.ScheduledAt, TimeSpan.Zero);
+        var reminder = delivery.ReminderId is Guid reminderId
+            ? await reminderRepository.FindByIdAsync(delivery.TeamId, reminderId, cancellationToken)
+            : null;
+        var remindersUri = reminder is not null
+            ? new Uri(appBaseUri, $"/teams/{delivery.TeamId:D}/reminders")
+            : null;
 
-        return new ChannelMessage($"{delivery.Title}\n{scheduledAt}\n{remindersUri.AbsoluteUri}");
+        if (reminder?.TimeZoneId is string timeZoneId
+            && TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var timeZone))
+        {
+            var localTime = TimeZoneInfo.ConvertTime(scheduledAt, timeZone);
+            return TelegramMessageFormatter.Format(delivery.Title, localTime, remindersUri);
+        }
+
+        return TelegramMessageFormatter.Format(delivery.Title, scheduledAt, remindersUri, includeOffset: true);
     }
 
     private async Task<SendResult> SendAsync(

@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
+        services.AddScoped<ReminderService>();
 
         services.TryAddSingleton<ITelegramBotClient>(_ =>
         {
