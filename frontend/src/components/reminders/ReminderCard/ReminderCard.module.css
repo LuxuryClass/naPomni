@@ -51,8 +51,8 @@
 
 .title {
   display: block;
-  font-weight: 600;
-  font-size: 15px;
+  font-weight: 700;
+  font-size: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -63,7 +63,8 @@
   align-items: center;
   gap: 6px;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 400;
   color: var(--muted);
 }
 

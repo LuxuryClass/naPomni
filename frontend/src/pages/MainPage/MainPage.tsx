@@ -178,14 +178,14 @@ export function MainPage() {
           <div className={s.headerTop}>
             <h1>{view === 'archive' ? 'Архив' : activeTeam?.name ?? 'Все напоминания'}</h1>
             <div className={s.spacer} />
-            <Button className="kontur-accent" use="accent" icon={<Add size={14} />} onClick={openCreate}>Создать напоминание</Button>
+            <Button className="kontur-accent" use="accent" icon={<Add size={14} />} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
           </div>
           <Input
             value={query}
             onValueChange={setQuery}
             placeholder="Поиск по напоминаниям"
             rightIcon={<Search size={24} disableCompensation />}
-            width={360}
+            width={900}
           />
         </header>
 
@@ -202,8 +202,8 @@ export function MainPage() {
           <div className={s.columns}>
             <section className={s.list}>
               <Tabs<ReminderView> value={view} onValueChange={setView} indicatorClassName={s.viewIndicator}>
-                <Tabs.Tab id="active">Активные</Tabs.Tab>
-                <Tabs.Tab id="archive">Архив</Tabs.Tab>
+                <Tabs.Tab className={s.viewTab} id="active" style={{ paddingBlock: 0, marginRight: 20 }}>Активные</Tabs.Tab>
+                <Tabs.Tab className={s.viewTab} id="archive" style={{ paddingBlock: 0, marginLeft: 0 }}>Архив</Tabs.Tab>
               </Tabs>
               {displayedReminders.length === 0 ? (
                 <div className={s.state}>

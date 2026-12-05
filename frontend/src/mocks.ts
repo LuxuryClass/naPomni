@@ -39,6 +39,8 @@ const at = (days: number, hour: number, minute = 0): string => {
 
 export const SEED_REMINDERS: Reminder[] = [
   { id: 'r12', title: 'Проверить расписание команды', description: 'Сверить даты на этой неделе.', date: at(0, 9), teamId: 'platform', completed: true },
+  { id: 'r12', title: 'Проверить расписание команды', description: 'Сверить даты на этой неделе.', date: at(0, 9), teamId: 'platform', completed: true },
+  { id: 'r12', title: 'Проверить расписание команды', description: 'Сверить даты на этой неделе.', date: at(0, 9), teamId: 'platform', completed: true },
   { id: 'r1', title: 'Отправить отчёт по SLA', description: 'Квартальный отчёт по SLA: собрать метрики у дежурных и выложить в общий чат.', date: at(1, 9), teamId: 'platform' },
   { id: 'r2', title: 'Продлить лицензии Figma', description: 'Оплатить продление на год, пока редакторам не отключили доступ.', date: at(2, 10), teamId: 'it' },
   { id: 'r3', title: 'Квартальная сверка расходов', description: 'Сверить бюджет команды с бухгалтерией до закрытия квартала.', date: at(21, 11), teamId: 'accounting' },

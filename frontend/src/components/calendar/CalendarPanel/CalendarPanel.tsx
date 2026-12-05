@@ -145,23 +145,25 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
                 <li className={s.reminder} key={reminder.id}>
                   <button
                     type="button"
-                    className={s.reminderBody}
+                    className={s.reminderTitle}
                     aria-haspopup="dialog"
                     onClick={() => onOpenReminder(reminder)}
                   >
-                    <span className={s.reminderTitle}>{reminder.title}</span>
-                    <span className={s.reminderMeta}>
-                      {team && (
-                        <>
-                          <TeamLabel name={team.name} color={team.color} />
-                          <span aria-hidden="true">•</span>
-                        </>
-                      )}
-                      <span>{WEEKDAY.format(new Date(reminder.date))}, {formatTime(reminder.date)}</span>
-                    </span>
-                    {reminder.description && <span className={s.description}>{reminder.description}</span>}
+                    {reminder.title}
                   </button>
-                  <ReminderStatus reminder={reminder} onComplete={onCompleteReminder} />
+                  <div className={s.reminderStatus}>
+                    <ReminderStatus reminder={reminder} onComplete={onCompleteReminder} />
+                  </div>
+                  <span className={s.reminderMeta}>
+                    {team && (
+                      <>
+                        <TeamLabel name={team.name} color={team.color} />
+                        <span aria-hidden="true">•</span>
+                      </>
+                    )}
+                    <span>{WEEKDAY.format(new Date(reminder.date))}, {formatTime(reminder.date)}</span>
+                  </span>
+                  {reminder.description && <span className={s.description}>{reminder.description}</span>}
                 </li>
               );
             })}

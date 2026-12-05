@@ -14,7 +14,7 @@ interface Props {
 
 function TeamBadge({ team, size }: { team: Team; size: number }) {
   return (
-    <span className={s.badge} style={{ background: team.color, width: size, height: size, fontSize: size * 0.38 }}>
+    <span className={s.badge} style={{ background: team.color, width: size, height: size }}>
       {team.short}
     </span>
   );
@@ -37,7 +37,7 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onProfile }: Props)
       </div>
 
       <div className={s.caption}>
-        <People size={40} disableCompensation />
+        <People size={28}  />
         <span>Все команды</span>
       </div>
 
@@ -70,18 +70,18 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onProfile }: Props)
 
       <button type="button" className={s.row} onClick={onProfile}>
         <span className={s.iconSlot} aria-hidden="true">
-          <Settings size={36} disableCompensation />
+          <Settings size={40}  />
         </span>
         <span>Настройки</span>
       </button>
 
-      <button type="button" className={s.userBtn} onClick={onProfile} title={user.name}>
+      <Link to={ROUTES.profile} className={s.userBtn} title={user.name}>
         <span className={s.avatar} aria-hidden="true">{initials}</span>
         <span className={s.userMeta}>
           <b>{user.name}</b>
           <small>{user.email}</small>
         </span>
-      </button>
+      </Link>
     </aside>
   );
 }

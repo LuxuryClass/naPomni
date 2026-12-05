@@ -32,7 +32,13 @@
   width: 64px;
 }
 
+.date.small span {
+  font-size: 15px;
+  font-weight: 400;
+}
+
 .date.small b {
+  font-weight: 700;
   font-size: 24px;
 }
 
