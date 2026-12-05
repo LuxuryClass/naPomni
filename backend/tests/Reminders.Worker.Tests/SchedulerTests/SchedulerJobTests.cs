@@ -4,9 +4,9 @@ using Microsoft.Extensions.Time.Testing;
 using Reminders.Core.Services.Background;
 using Reminders.Worker.Jobs;
 
-namespace Reminders.Worker.Tests;
+namespace Reminders.Worker.Tests.SchedulerTests;
 
-public class SchedulerTests
+public class SchedulerJobTests
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(10);

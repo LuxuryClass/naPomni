@@ -5,7 +5,7 @@ using Reminders.Core.Utils;
 using Reminders.Worker.Jobs;
 using Reminders.Worker.Tests.Infrastructure;
 
-namespace Reminders.Worker.Tests;
+namespace Reminders.Worker.Tests.SchedulerTests;
 
 public class SchedulerHostTests : IClassFixture<PostgresFixture>
 {

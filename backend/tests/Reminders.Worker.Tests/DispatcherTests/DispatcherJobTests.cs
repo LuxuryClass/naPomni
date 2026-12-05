@@ -11,7 +11,7 @@ using Reminders.Core.Services.Background;
 using Reminders.Core.Utils;
 using Reminders.Worker.Jobs;
 
-namespace Reminders.Worker.Tests;
+namespace Reminders.Worker.Tests.DispatcherTests;
 
 public class DispatcherJobTests
 {
