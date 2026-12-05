@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
         services.AddScoped<ReminderService>();
+        services.AddScoped<ChannelService>();
 
         services.TryAddSingleton<ITelegramBotClient>(_ =>
         {
@@ -67,6 +68,8 @@ public static class DependencyInjection
             }
         });
         services.TryAddSingleton<IChannelSender, TelegramSender>();
+        services.TryAddScoped<IChannelConnector>(provider =>
+            new TelegramConnector(provider.GetRequiredService<ITelegramBotClient>));
 
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
