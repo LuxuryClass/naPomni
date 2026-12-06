@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Reminders.Core.Database;
 using Reminders.Core.Models;
+using Reminders.Core.Utils;
 
 namespace Reminders.Core.Repositories;
 
@@ -37,6 +38,17 @@ public sealed class ChannelRepository : IChannelRepository
         return await dbContext.ChannelTargets
             .Where(target => target.TeamId == teamId)
             .ToListAsync(cancellationToken);
+    }
+
+    public Task<bool> TargetExistsAsync(
+        ChannelType type,
+        string address,
+        CancellationToken cancellationToken)
+    {
+        return dbContext.ChannelTargets.AnyAsync(
+            target => target.Type == type && target.Address == address,
+            cancellationToken
+        );
     }
 
     public void AddBinding(ChannelBinding binding)

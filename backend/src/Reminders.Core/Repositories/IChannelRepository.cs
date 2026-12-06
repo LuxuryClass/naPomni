@@ -1,4 +1,5 @@
 using Reminders.Core.Models;
+using Reminders.Core.Utils;
 
 namespace Reminders.Core.Repositories;
 
@@ -12,6 +13,9 @@ public interface IChannelRepository
 
     Task<IReadOnlyList<ChannelTarget>> ListTargetsAsync(
         Guid teamId, CancellationToken cancellationToken);
+
+    Task<bool> TargetExistsAsync(
+        ChannelType type, string address, CancellationToken cancellationToken);
 
     void AddBinding(ChannelBinding binding);
 
