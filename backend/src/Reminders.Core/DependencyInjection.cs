@@ -48,6 +48,7 @@ public static class DependencyInjection
 
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
+        services.AddScoped<TeamAccess>();
         services.AddScoped<TeamService>();
         services.AddScoped<ReminderService>();
         services.AddScoped<ChannelService>();

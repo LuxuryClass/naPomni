@@ -13,23 +13,23 @@ namespace Reminders.Core.Services;
 public sealed class ReminderService
 {
     private readonly IReminderRepository reminderRepository;
-    private readonly ITeamRepository teamRepository;
+    private readonly TeamAccess teamAccess;
     private readonly IUnitOfWork unitOfWork;
     private readonly TimeProvider timeProvider;
 
     public ReminderService(
         IReminderRepository reminderRepository,
-        ITeamRepository teamRepository,
+        TeamAccess teamAccess,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(reminderRepository);
-        ArgumentNullException.ThrowIfNull(teamRepository);
+        ArgumentNullException.ThrowIfNull(teamAccess);
         ArgumentNullException.ThrowIfNull(unitOfWork);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         this.reminderRepository = reminderRepository;
-        this.teamRepository = teamRepository;
+        this.teamAccess = teamAccess;
         this.unitOfWork = unitOfWork;
         this.timeProvider = timeProvider;
     }
@@ -37,7 +37,7 @@ public sealed class ReminderService
     public async Task<IReadOnlyList<ReminderResponse>> ListAsync(
         Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
-        await RequireMembershipAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
         var reminders = await reminderRepository.ListByTeamIdAsync(teamId, cancellationToken);
         return reminders.Select(ToResponse).ToArray();
@@ -46,7 +46,7 @@ public sealed class ReminderService
     public async Task<ReminderResponse> GetAsync(
         Guid userId, Guid teamId, Guid reminderId, CancellationToken cancellationToken)
     {
-        await RequireMembershipAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
         var reminder = await FindReminderAsync(teamId, reminderId, cancellationToken);
         return ToResponse(reminder);
@@ -56,7 +56,7 @@ public sealed class ReminderService
         Guid userId, Guid teamId, ReminderCreateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        await RequireMembershipAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
         ValidateRequest(request);
 
         var reminder = CreateDraft(
@@ -82,7 +82,7 @@ public sealed class ReminderService
         Guid userId, Guid teamId, Guid reminderId, ReminderUpdateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        await RequireMembershipAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
         ValidateRequest(request);
 
         var reminder = await FindReminderAsync(teamId, reminderId, cancellationToken);
@@ -118,20 +118,12 @@ public sealed class ReminderService
     public async Task DeleteAsync(
         Guid userId, Guid teamId, Guid reminderId, CancellationToken cancellationToken)
     {
-        var member = await RequireMembershipAsync(userId, teamId, cancellationToken);
-        if (member.Role != MemberRole.Admin)
-            throw new ForbiddenException("Удалить напоминание может только администратор команды.");
+        await teamAccess.RequireAdministratorAsync(
+            userId, teamId, "Удалить напоминание может только администратор команды.", cancellationToken);
 
         var reminder = await FindReminderAsync(teamId, reminderId, cancellationToken);
         reminderRepository.Remove(reminder);
         await SaveChangesAsync(reminder, cancellationToken);
-    }
-
-    private async Task<TeamMember> RequireMembershipAsync(
-        Guid userId, Guid teamId, CancellationToken cancellationToken)
-    {
-        return await teamRepository.FindMemberAsync(teamId, userId, cancellationToken)
-            ?? throw new ForbiddenException("У вас нет доступа к этой команде.");
     }
 
     private async Task<Reminder> FindReminderAsync(Guid teamId, Guid reminderId, CancellationToken cancellationToken)

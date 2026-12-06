@@ -18,26 +18,26 @@ public sealed class ChannelService
     private const string ChannelNotFoundMessage = "Чат команды не найден.";
 
     private readonly IChannelRepository channelRepository;
-    private readonly ITeamRepository teamRepository;
+    private readonly TeamAccess teamAccess;
     private readonly IChannelConnector channelConnector;
     private readonly IUnitOfWork unitOfWork;
     private readonly TimeProvider timeProvider;
 
     public ChannelService(
         IChannelRepository channelRepository,
-        ITeamRepository teamRepository,
+        TeamAccess teamAccess,
         IChannelConnector channelConnector,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(channelRepository);
-        ArgumentNullException.ThrowIfNull(teamRepository);
+        ArgumentNullException.ThrowIfNull(teamAccess);
         ArgumentNullException.ThrowIfNull(channelConnector);
         ArgumentNullException.ThrowIfNull(unitOfWork);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         this.channelRepository = channelRepository;
-        this.teamRepository = teamRepository;
+        this.teamAccess = teamAccess;
         this.channelConnector = channelConnector;
         this.unitOfWork = unitOfWork;
         this.timeProvider = timeProvider;
@@ -46,7 +46,7 @@ public sealed class ChannelService
     public async Task<ChannelBindingResponse> CreateBindingAsync(
         Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
-        await RequireMembershipAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
         var code = SecretTokens.Generate();
         var link = await channelConnector.CreateBindingLinkAsync(code, cancellationToken);
@@ -74,7 +74,7 @@ public sealed class ChannelService
     public async Task<IReadOnlyList<ChannelTargetResponse>> ListAsync(
         Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
-        await RequireMembershipAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
         var targets = await channelRepository.ListTargetsAsync(teamId, cancellationToken);
         return targets.Select(ToResponse).ToArray();
@@ -83,7 +83,7 @@ public sealed class ChannelService
     public async Task RemoveAsync(
         Guid userId, Guid teamId, Guid targetId, CancellationToken cancellationToken)
     {
-        await RequireMembershipAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
         var target = await channelRepository.FindTargetAsync(teamId, targetId, cancellationToken)
             ?? throw new NotFoundException(ChannelNotFoundMessage);
@@ -113,13 +113,6 @@ public sealed class ChannelService
                 exception
             );
         }
-    }
-
-    private async Task RequireMembershipAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
-    {
-        var member = await teamRepository.FindMemberAsync(teamId, userId, cancellationToken);
-        if (member is null)
-            throw new ForbiddenException("У вас нет доступа к этой команде.");
     }
 
     private static ChannelTargetResponse ToResponse(ChannelTarget target)

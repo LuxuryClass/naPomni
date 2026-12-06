@@ -17,16 +17,21 @@ public sealed class TeamService
     private const string InvalidInviteMessage = "Ссылка-приглашение недействительна или срок её действия истёк.";
 
     private readonly ITeamRepository teamRepository;
+    private readonly TeamAccess teamAccess;
     private readonly ITransactionalUnitOfWork unitOfWork;
     private readonly TimeProvider timeProvider;
 
-    public TeamService(ITeamRepository teamRepository, ITransactionalUnitOfWork unitOfWork, TimeProvider timeProvider)
+    public TeamService(
+        ITeamRepository teamRepository, TeamAccess teamAccess,
+        ITransactionalUnitOfWork unitOfWork, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(teamRepository);
+        ArgumentNullException.ThrowIfNull(teamAccess);
         ArgumentNullException.ThrowIfNull(unitOfWork);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         this.teamRepository = teamRepository;
+        this.teamAccess = teamAccess;
         this.unitOfWork = unitOfWork;
         this.timeProvider = timeProvider;
     }
@@ -71,7 +76,7 @@ public sealed class TeamService
 
     public async Task<TeamResponse> GetAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
-        var member = await RequireMembershipAsync(userId, teamId, cancellationToken);
+        var member = await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
         var team = await teamRepository.FindByIdAsync(teamId, cancellationToken)
             ?? throw new NotFoundException(TeamNotFoundMessage);
 
@@ -81,7 +86,7 @@ public sealed class TeamService
     public async Task<IReadOnlyList<TeamMemberResponse>> ListMembersAsync(
         Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
-        await RequireMembershipAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
         var members = await teamRepository.ListMembersAsync(teamId, cancellationToken);
         return members.Select(member => new TeamMemberResponse
@@ -96,7 +101,7 @@ public sealed class TeamService
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await LockTeamAsync(teamId, cancellationToken);
-        await RequireAdministratorAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
 
         var token = SecretTokens.Generate();
         var expiresAt = timeProvider.GetUtcNow().UtcDateTime.AddDays(InviteLifetimeDays);
@@ -148,7 +153,7 @@ public sealed class TeamService
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await LockTeamAsync(teamId, cancellationToken);
-        await RequireAdministratorAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
 
         var member = await FindMemberAsync(teamId, memberUserId, cancellationToken);
         if (role != MemberRole.Admin)
@@ -167,7 +172,7 @@ public sealed class TeamService
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await LockTeamAsync(teamId, cancellationToken);
-        var actor = await RequireMembershipAsync(userId, teamId, cancellationToken);
+        var actor = await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
         if (memberUserId != userId && actor.Role != MemberRole.Admin)
             throw new ForbiddenException("Исключать участников может только администратор команды.");
 
@@ -184,7 +189,7 @@ public sealed class TeamService
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await LockTeamAsync(teamId, cancellationToken);
-        await RequireAdministratorAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
 
         try
         {
@@ -206,19 +211,6 @@ public sealed class TeamService
     {
         _ = await teamRepository.FindByIdForUpdateAsync(teamId, cancellationToken)
             ?? throw new NotFoundException(TeamNotFoundMessage);
-    }
-
-    private async Task<TeamMember> RequireMembershipAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
-    {
-        return await teamRepository.FindMemberAsync(teamId, userId, cancellationToken)
-            ?? throw new ForbiddenException("У вас нет доступа к этой команде.");
-    }
-
-    private async Task RequireAdministratorAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
-    {
-        var member = await RequireMembershipAsync(userId, teamId, cancellationToken);
-        if (member.Role != MemberRole.Admin)
-            throw new ForbiddenException("Это действие доступно только администратору команды.");
     }
 
     private async Task<TeamMember> FindMemberAsync(Guid teamId, Guid userId, CancellationToken cancellationToken)
