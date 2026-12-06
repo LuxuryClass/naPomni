@@ -9,4 +9,6 @@ public static class ErrorCodes
     public const string EmailAlreadyRegistered = "email_already_registered";
     public const string ReminderVersionConflict = "reminder_version_conflict";
     public const string ChannelHasDeliveries = "channel_has_deliveries";
+    public const string TeamLastAdministrator = "team_last_administrator";
+    public const string TeamHasDeliveries = "team_has_deliveries";
 }

@@ -39,13 +39,16 @@ public static class DependencyInjection
         services.AddScoped<IDeliveryRepository, DeliveryRepository>();
         services.AddScoped<IReminderRepository, ReminderRepository>();
         services.AddScoped<IChannelRepository, ChannelRepository>();
-        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<UnitOfWork>();
+        services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<UnitOfWork>());
+        services.AddScoped<ITransactionalUnitOfWork>(provider => provider.GetRequiredService<UnitOfWork>());
 
         services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<Security.PasswordHasher>();
 
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
+        services.AddScoped<TeamService>();
         services.AddScoped<ReminderService>();
         services.AddScoped<ChannelService>();
         services.AddSchedulerServices(configuration);

@@ -24,3 +24,10 @@ public class TeamMemberResponse
     public string Email { get; set; } = null!;
     public MemberRole Role { get; set; }
 }
+
+public class TeamInviteResponse
+{
+    public Guid TeamId { get; set; }
+    public string Token { get; set; } = null!;
+    public DateTime ExpiresAt { get; set; }
+}
