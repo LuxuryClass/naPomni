@@ -42,7 +42,7 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onProfile }: Props)
       </div>
 
       <div className={s.teamsScroll}>
-        <ScrollContainer showScrollBar="hover">
+        <ScrollContainer showScrollBar="never">
           <nav className={s.teams}>
             {teams.map(team => {
               const selected = team.id === teamId;

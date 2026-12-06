@@ -77,12 +77,9 @@
   transition: background-color 0.2s ease;
 }
 
-.teamBtn:hover {
-  background: var(--hover);
-}
-
+.teamBtn:hover,
 .teamBtn[aria-current="page"] {
-  background: var(--active);
+  background: var(--surface);
 }
 
 .badge {
@@ -147,8 +144,18 @@
 }
 
 .row:hover,
+.row:focus-visible,
+.userBtn:focus-visible,
 .userBtn:hover {
-  background: var(--hover);
+  background: var(--surface);
+}
+
+.row {
+  height: 68px;
+  margin-inline: -7px;
+  width: calc(100% + 14px);
+  padding-inline: 14px;
+  border-radius: 8px;
 }
 
 .iconSlot {
@@ -167,7 +174,7 @@
 }
 
 .userBtn {
-  margin-top: 34px;
+  margin-top: 22px;
   gap: 22px;
   height: 56px;
   text-align: left;

@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { Select } from '@skbkontur/react-ui';
+import { ScrollContainer, Select } from '@skbkontur/react-ui';
 import type { Reminder, Team } from '../../../types';
 import { dayKey, formatDayTitle, formatTime } from '../../../utils/date';
 import { getReminderStatus } from '../../../utils/reminderStatus';
@@ -138,36 +138,40 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
         {selectedItems.length === 0 ? (
           <p className={s.empty}>В этот день напоминаний нет.</p>
         ) : (
-          <ul className={s.list}>
-            {selectedItems.map(reminder => {
-              const team = teamsById.get(reminder.teamId);
-              return (
-                <li className={s.reminder} key={reminder.id}>
-                  <button
-                    type="button"
-                    className={s.reminderTitle}
-                    aria-haspopup="dialog"
-                    onClick={() => onOpenReminder(reminder)}
-                  >
-                    {reminder.title}
-                  </button>
-                  <div className={s.reminderStatus}>
-                    <ReminderStatus reminder={reminder} onComplete={onCompleteReminder} />
-                  </div>
-                  <span className={s.reminderMeta}>
-                    {team && (
-                      <>
-                        <TeamLabel name={team.name} color={team.color} />
-                        <span aria-hidden="true">•</span>
-                      </>
-                    )}
-                    <span>{WEEKDAY.format(new Date(reminder.date))}, {formatTime(reminder.date)}</span>
-                  </span>
-                  {reminder.description && <span className={s.description}>{reminder.description}</span>}
-                </li>
-              );
-            })}
-          </ul>
+          <div className={s.dayScroll}>
+            <ScrollContainer key={selectedKey} showScrollBar="never">
+              <ul className={s.list}>
+                {selectedItems.map(reminder => {
+                  const team = teamsById.get(reminder.teamId);
+                  return (
+                    <li className={s.reminder} key={reminder.id}>
+                      <button
+                        type="button"
+                        className={s.reminderTitle}
+                        aria-haspopup="dialog"
+                        onClick={() => onOpenReminder(reminder)}
+                      >
+                        {reminder.title}
+                      </button>
+                      <div className={s.reminderStatus}>
+                        <ReminderStatus reminder={reminder} onComplete={onCompleteReminder} />
+                      </div>
+                      <span className={s.reminderMeta}>
+                        {team && (
+                          <>
+                            <TeamLabel name={team.name} color={team.color} />
+                            <span aria-hidden="true">•</span>
+                          </>
+                        )}
+                        <span>{WEEKDAY.format(new Date(reminder.date))}, {formatTime(reminder.date)}</span>
+                      </span>
+                      {reminder.description && <span className={s.description}>{reminder.description}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </ScrollContainer>
+          </div>
         )}
       </section>
     </aside>
