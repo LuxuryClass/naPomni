@@ -34,8 +34,7 @@ public sealed class ReminderService
         this.timeProvider = timeProvider;
     }
 
-    public async Task<IReadOnlyList<ReminderResponse>> ListAsync(
-        Guid userId, Guid teamId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ReminderResponse>> ListAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
         await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
@@ -43,8 +42,7 @@ public sealed class ReminderService
         return reminders.Select(ToResponse).ToArray();
     }
 
-    public async Task<ReminderResponse> GetAsync(
-        Guid userId, Guid teamId, Guid reminderId, CancellationToken cancellationToken)
+    public async Task<ReminderResponse> GetAsync(Guid userId, Guid teamId, Guid reminderId, CancellationToken cancellationToken)
     {
         await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
@@ -79,7 +77,11 @@ public sealed class ReminderService
     }
 
     public async Task<ReminderResponse> UpdateAsync(
-        Guid userId, Guid teamId, Guid reminderId, ReminderUpdateRequest request, CancellationToken cancellationToken)
+        Guid userId,
+        Guid teamId,
+        Guid reminderId, 
+        ReminderUpdateRequest request, 
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
@@ -116,7 +118,10 @@ public sealed class ReminderService
     }
 
     public async Task DeleteAsync(
-        Guid userId, Guid teamId, Guid reminderId, CancellationToken cancellationToken)
+        Guid userId,
+        Guid teamId, 
+        Guid reminderId, 
+        CancellationToken cancellationToken)
     {
         await teamAccess.RequireAdministratorAsync(
             userId, teamId, "Удалить напоминание может только администратор команды.", cancellationToken);
@@ -160,7 +165,10 @@ public sealed class ReminderService
     }
 
     private static Reminder CreateDraft(
-        string title, string? description, DateTime? startLocal, string timeZoneId,
+        string title,
+        string? description,
+        DateTime? startLocal, 
+        string timeZoneId,
         RepeatUnit? repeatUnit, int? repeatEvery)
     {
         if (startLocal is not DateTime start || start.Kind != DateTimeKind.Unspecified)

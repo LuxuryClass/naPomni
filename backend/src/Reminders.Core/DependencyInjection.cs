@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<TeamService>();
         services.AddScoped<ReminderService>();
         services.AddScoped<ChannelService>();
+        services.AddScoped<DeliveryService>();
         services.AddSchedulerServices(configuration);
         services.AddDispatcherServices(configuration);
         services.AddTelegram(configuration);

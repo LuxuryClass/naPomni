@@ -43,8 +43,7 @@ public sealed class ChannelService
         this.timeProvider = timeProvider;
     }
 
-    public async Task<ChannelBindingResponse> CreateBindingAsync(
-        Guid userId, Guid teamId, CancellationToken cancellationToken)
+    public async Task<ChannelBindingResponse> CreateBindingAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
         await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
@@ -71,8 +70,7 @@ public sealed class ChannelService
         };
     }
 
-    public async Task<IReadOnlyList<ChannelTargetResponse>> ListAsync(
-        Guid userId, Guid teamId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ChannelTargetResponse>> ListAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
         await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
@@ -80,8 +78,7 @@ public sealed class ChannelService
         return targets.Select(ToResponse).ToArray();
     }
 
-    public async Task RemoveAsync(
-        Guid userId, Guid teamId, Guid targetId, CancellationToken cancellationToken)
+    public async Task RemoveAsync(Guid userId, Guid teamId, Guid targetId, CancellationToken cancellationToken)
     {
         await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 

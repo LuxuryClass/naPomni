@@ -54,7 +54,9 @@ public class DeliveryRepository : IDeliveryRepository
     }
 
     public async Task<bool> TryMarkDeliveredAsync(
-        Guid deliveryId, Guid leaseToken, DateTime deliveredAtUtc,
+        Guid deliveryId, 
+        Guid leaseToken,
+        DateTime deliveredAtUtc,
         CancellationToken cancellationToken)
     {
         var updatedCount = await FindClaim(deliveryId, leaseToken)
@@ -71,8 +73,11 @@ public class DeliveryRepository : IDeliveryRepository
     }
 
     public async Task<bool> TryScheduleRetryAsync(
-        Guid deliveryId, Guid leaseToken, DateTime nextAttemptAtUtc,
-        string error, CancellationToken cancellationToken)
+        Guid deliveryId,
+        Guid leaseToken, 
+        DateTime nextAttemptAtUtc,
+        string error,
+        CancellationToken cancellationToken)
     {
         var updatedCount = await FindClaim(deliveryId, leaseToken)
             .ExecuteUpdateAsync(
@@ -88,7 +93,9 @@ public class DeliveryRepository : IDeliveryRepository
     }
 
     public async Task<bool> TryMarkFailedAsync(
-        Guid deliveryId, Guid leaseToken, string error,
+        Guid deliveryId, 
+        Guid leaseToken, 
+        string error,
         CancellationToken cancellationToken)
     {
         var updatedCount = await FindClaim(deliveryId, leaseToken)
@@ -134,7 +141,9 @@ public class DeliveryRepository : IDeliveryRepository
     }
 
     public async Task<IReadOnlyList<Delivery>> ListHistoryAsync(
-        Guid teamId, DateTime fromUtc, int limit,
+        Guid teamId, 
+        DateTime fromUtc, 
+        int limit,
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
@@ -146,6 +155,32 @@ public class DeliveryRepository : IDeliveryRepository
             .ThenByDescending(delivery => delivery.Id)
             .Take(limit)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Delivery?> FindByIdAsync(Guid teamId, Guid deliveryId, CancellationToken cancellationToken)
+    {
+        return await dbContext.Deliveries
+            .AsNoTracking()
+            .SingleOrDefaultAsync(delivery => delivery.TeamId == teamId && delivery.Id == deliveryId, cancellationToken);
+    }
+
+    public async Task<bool> TryRequeueFailedAsync(
+        Guid teamId, 
+        Guid deliveryId, 
+        int expectedAttempts,
+        DateTime nextAttemptAtUtc,
+        CancellationToken cancellationToken)
+    {
+        var updatedCount = await dbContext.Deliveries
+            .Where(delivery => delivery.TeamId == teamId
+                && delivery.Id == deliveryId
+                && delivery.Status == DeliveryStatus.Failed
+                && delivery.Attempts == expectedAttempts)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(delivery => delivery.Status, DeliveryStatus.Pending)
+                .SetProperty(delivery => delivery.NextAttemptAt, nextAttemptAtUtc), cancellationToken);
+
+        return updatedCount == 1;
     }
 
     private IQueryable<Delivery> FindClaim(Guid deliveryId, Guid leaseToken)

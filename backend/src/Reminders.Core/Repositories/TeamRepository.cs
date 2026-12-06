@@ -30,8 +30,7 @@ public class TeamRepository : ITeamRepository
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<TeamMember>> ListMembershipsByUserIdAsync(
-        Guid userId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TeamMember>> ListMembershipsByUserIdAsync(Guid userId, CancellationToken cancellationToken)
     {
         return await dbContext.TeamMembers
             .AsNoTracking()
@@ -40,16 +39,14 @@ public class TeamRepository : ITeamRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<TeamMember?> FindMemberAsync(
-        Guid teamId, Guid userId, CancellationToken cancellationToken)
+    public async Task<TeamMember?> FindMemberAsync(Guid teamId, Guid userId, CancellationToken cancellationToken)
     {
         return await dbContext.TeamMembers
             .AsNoTracking()
             .SingleOrDefaultAsync(member => member.TeamId == teamId && member.UserId == userId, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<TeamMember>> ListMembersAsync(
-        Guid teamId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TeamMember>> ListMembersAsync(Guid teamId, CancellationToken cancellationToken)
     {
         return await dbContext.TeamMembers
             .AsNoTracking()
@@ -100,7 +97,6 @@ public class TeamRepository : ITeamRepository
 
     public void AddMember(TeamMember member)
     {
-        // После выхода и нового вступления контекст может ещё помнить прежнюю запись.
         var trackedMember = dbContext.ChangeTracker.Entries<TeamMember>().SingleOrDefault(entry =>
             entry.State == EntityState.Unchanged
             && entry.Entity.TeamId == member.TeamId
