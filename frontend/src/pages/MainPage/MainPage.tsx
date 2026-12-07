@@ -36,7 +36,7 @@ export function MainPage() {
   const activeTeam = TEAMS.find(team => team.id === activeTeamId);
   const [query, setQuery] = useState('');
   const [view, setView] = useState<ReminderView>('active');
-  const [form, setForm] = useState<{ initial: Reminder | null } | null>(null);
+  const [form, setForm] = useState<{ initial: Reminder | null; editing: boolean } | null>(null);
   const [viewedId, setViewedId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [today, setToday] = useState(() => new Date());
@@ -107,8 +107,8 @@ export function MainPage() {
   const activeReminders = useMemo(() => GROUPS.flatMap(({ key }) => grouped[key]), [grouped]);
   const displayedReminders = view === 'archive' ? grouped.archive : activeReminders;
 
-  const openCreate = () => setForm({ initial: null });
-  const openEdit = (reminder: Reminder) => setForm({ initial: reminder });
+  const openCreate = () => setForm({ initial: null, editing: false });
+  const openEdit = (reminder: Reminder) => setForm({ initial: reminder, editing: true });
 
   const handleSubmit = async (draft: ReminderDraft, editing?: Reminder) => {
     try {
@@ -122,16 +122,6 @@ export function MainPage() {
     } catch (e) {
       show('Не удалось сохранить напоминание');
       throw e;
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    try {
-      await remove(id);
-      setViewedId(current => current === id ? null : current);
-      show('Напоминание удалено');
-    } catch {
-      show('Не удалось удалить напоминание');
     }
   };
 
@@ -162,7 +152,7 @@ export function MainPage() {
     ));
 
   return (
-    <div className={s.app}>
+    <div className={s.app} data-modal-open={Boolean(viewedReminder || form)}>
       <Sidebar
         teams={TEAMS}
         reminderCountsByTeam={reminderCountsByTeam}
@@ -251,7 +241,7 @@ export function MainPage() {
           onClose={() => setViewedId(null)}
           onEdit={openEdit}
           onComplete={handleComplete}
-          onDelete={handleDelete}
+          onDuplicate={source => setForm({ initial: source, editing: false })}
         />
       )}
 
@@ -259,9 +249,14 @@ export function MainPage() {
         <ReminderFormModal
           teams={TEAMS}
           initial={form.initial}
+          editing={form.editing}
+          onDelete={async id => {
+            await remove(id);
+            show('Напоминание удалено');
+          }}
           defaultTeamId={activeTeamId}
           onClose={() => setForm(null)}
-          onSubmit={draft => handleSubmit(draft, form.initial ?? undefined)}
+          onSubmit={draft => handleSubmit(draft, form.editing ? form.initial ?? undefined : undefined)}
         />
       )}
 

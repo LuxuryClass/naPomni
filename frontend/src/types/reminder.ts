@@ -6,6 +6,7 @@ export interface Reminder {
   description: string;
   date: string;
   teamId: string;
+  channelTargetIds?: string[];
   completed?: boolean;
   repeatEvery?: number | null;
   repeatUnit?: RepeatUnit | null;
@@ -16,6 +17,7 @@ export interface ReminderDraft {
   description: string;
   date: string;
   teamId: string;
+  channelTargetIds?: string[];
   repeatEvery?: number | null;
   repeatUnit?: RepeatUnit | null;
 }

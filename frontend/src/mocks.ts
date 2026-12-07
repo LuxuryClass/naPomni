@@ -8,9 +8,6 @@ export const TEAMS: Team[] = [
   { id: 'marketing',  name: 'Маркетинг',   short: 'М',  color: 'var(--team-orange)' },
   { id: 'sales',      name: 'Продажи',     short: 'П',  color: 'var(--team-teal)' },
   { id: 'hr',         name: 'HR',          short: 'HR', color: 'var(--team-pink)' },
-  { id: 'hr',         name: 'HR',          short: 'HR', color: 'var(--team-pink)' },
-  { id: 'hr',         name: 'HR',          short: 'HR', color: 'var(--team-pink)' },
-  { id: 'hr',         name: 'HR',          short: 'HR', color: 'var(--team-pink)' },
 ];
 
 export const CURRENT_USER: UserProfile = {
@@ -38,8 +35,8 @@ const at = (days: number, hour: number, minute = 0): string => {
 };
 
 export const SEED_REMINDERS: Reminder[] = [
-  { id: 'r12', title: 'Проверить расписание команды', description: 'Сверить даты на этой неделе.', date: at(0, 9), teamId: 'platform', completed: true },
-  { id: 'r12', title: 'Проверить расписание команды', description: 'Сверить даты на этой неделе.', date: at(0, 9), teamId: 'platform', completed: true },
+  { id: 'r13', title: 'Отправить приглашения на демо', description: 'Добавить ссылку на встречу и отправить приглашения участникам.', date: at(0, 15, 30), teamId: 'marketing' },
+  { id: 'r14', title: 'Проверить стенд перед показом', description: 'Открыть стенд под демо-пользователем и проверить сценарий показа.', date: at(1, 10, 15), teamId: 'it' },
   { id: 'r12', title: 'Проверить расписание команды', description: 'Сверить даты на этой неделе.', date: at(0, 9), teamId: 'platform', completed: true },
   { id: 'r1', title: 'Отправить отчёт по SLA', description: 'Квартальный отчёт по SLA: собрать метрики у дежурных и выложить в общий чат.', date: at(1, 9), teamId: 'platform' },
   { id: 'r2', title: 'Продлить лицензии Figma', description: 'Оплатить продление на год, пока редакторам не отключили доступ.', date: at(2, 10), teamId: 'it' },

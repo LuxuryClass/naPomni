@@ -50,3 +50,15 @@
   --k-color-shape-bold-accent-hover: var(--accent-hover);
   --k-color-shape-bold-accent-pressed: var(--accent-pressed);
 }
+
+.reminder-primary {
+  --k-color-shape-bold-accent: #000;
+  --k-color-shape-bold-accent-hover: #222;
+  --k-color-shape-bold-accent-pressed: #333;
+}
+
+.reminder-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}

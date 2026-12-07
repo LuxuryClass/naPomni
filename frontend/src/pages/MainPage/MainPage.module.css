@@ -16,6 +16,10 @@
   padding: 0 32px 40px 40px;
 }
 
+body:has(.app[data-modal-open='true']) {
+  --k-color-surface-modal-backdrop: rgb(0 0 0 / 40%);
+}
+
 .content,
 .list {
   scrollbar-width: none;
