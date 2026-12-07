@@ -1,6 +1,7 @@
 // src/pages/MainPage/MainPage.tsx
 import { useEffect, useMemo, useState } from 'react';
-import { generatePath, Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { ReminderFormModal } from '../../components/reminders/ReminderFormModal/ReminderFormModal';
 import { ROUTES } from '../../routes';
 import { Add, Calendar, Search } from '@skbkontur/react-icons';
 import { Button, Input, Loader, Tabs, Toast } from '@skbkontur/react-ui';
@@ -35,8 +36,7 @@ export function MainPage() {
   const activeTeam = TEAMS.find(team => team.id === activeTeamId);
   const [query, setQuery] = useState('');
   const [view, setView] = useState<ReminderView>('active');
-  const navigate = useNavigate();
-  const location = useLocation();
+  const [form, setForm] = useState<{ initial: Reminder | null } | null>(null);
   const [viewedId, setViewedId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [today, setToday] = useState(() => new Date());
@@ -107,11 +107,8 @@ export function MainPage() {
   const activeReminders = useMemo(() => GROUPS.flatMap(({ key }) => grouped[key]), [grouped]);
   const displayedReminders = view === 'archive' ? grouped.archive : activeReminders;
 
-  const openCreate = () => navigate('new', { state: { fromList: location.pathname } });
-  const openEdit = (reminder: Reminder) => {
-    const list = generatePath(ROUTES.teamReminders, { teamId: reminder.teamId });
-    navigate(`${list}/${encodeURIComponent(reminder.id)}/edit`, { state: { fromList: location.pathname } });
-  };
+  const openCreate = () => setForm({ initial: null });
+  const openEdit = (reminder: Reminder) => setForm({ initial: reminder });
 
   const handleSubmit = async (draft: ReminderDraft, editing?: Reminder) => {
     try {
@@ -258,7 +255,15 @@ export function MainPage() {
         />
       )}
 
-      <Outlet context={{ items, loading, error, handleSubmit }} />
+      {form && (
+        <ReminderFormModal
+          teams={TEAMS}
+          initial={form.initial}
+          defaultTeamId={activeTeamId}
+          onClose={() => setForm(null)}
+          onSubmit={draft => handleSubmit(draft, form.initial ?? undefined)}
+        />
+      )}
 
       {toast && (
         <Toast key={toast.id} onClose={() => setToast(null)}>
