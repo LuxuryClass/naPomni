@@ -1,15 +1,15 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { MainPage } from './pages/MainPage/MainPage';
 import { ProfilePage } from './pages/ProfilePage/ProfilePage';
 import { ROUTES } from './routes';
 
+const router = createBrowserRouter([
+  { path: ROUTES.main, element: <MainPage /> },
+  { path: ROUTES.teamReminders, element: <MainPage /> },
+  { path: ROUTES.profile, element: <ProfilePage /> },
+  { path: '*', element: <Navigate to={ROUTES.main} replace /> },
+]);
+
 export default function App() {
-  return (
-    <Routes>
-      <Route path={ROUTES.main} element={<MainPage />} />
-      <Route path={ROUTES.teamReminders} element={<MainPage />} />
-      <Route path={ROUTES.profile} element={<ProfilePage />} />
-      <Route path="*" element={<Navigate to={ROUTES.main} replace />} />
-    </Routes>
-  );
+  return <RouterProvider router={router} />;
 }

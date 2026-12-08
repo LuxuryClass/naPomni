@@ -163,7 +163,7 @@ export function MainPage() {
       <main className={s.content}>
         <header className={s.header}>
           <div className={s.headerTop}>
-            <h1>{view === 'archive' ? 'Архив' : activeTeam?.name ?? 'Все напоминания'}</h1>
+            <h1>{activeTeam?.name ?? 'Все напоминания'}</h1>
             <div className={s.spacer} />
             <Button className="kontur-accent" size="medium" use="accent" icon={<Add size={16} />} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
           </div>

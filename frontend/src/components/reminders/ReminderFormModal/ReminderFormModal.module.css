@@ -1,3 +1,9 @@
+.confirmMessage {
+  padding-block: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .form {
   padding-bottom: 20px;
   display: flex;

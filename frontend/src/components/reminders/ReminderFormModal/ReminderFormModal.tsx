@@ -129,18 +129,20 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
     }
   };
 
-  const exitPrompt = (confirmExit || blocker.state === 'blocked') && (
-      <Modal onClose={() => { if (!saving) stay(); }} width="min(480px, 96vw)">
-        <Modal.Header>Выйти без сохранения?</Modal.Header>
-        <Modal.Body>Если выйти, изменения в напоминании будут потеряны.</Modal.Body>
+  if (confirmExit || blocker.state === 'blocked') {
+    return (
+      <Modal alignTop noClose mobileAppearance="top" disableClose={saving} onClose={stay} width="min(700px, 96vw)">
+        <Modal.Header>Закрыть редактор напоминания?</Modal.Header>
+        <Modal.Body><p className={s.confirmMessage}>Вы не сохранили внесённые изменения. Уверены, что хотите закрыть редактор напоминания?</p></Modal.Body>
         <Modal.Footer>
           <div className="reminder-actions">
-            <Button className="reminder-primary" use="accent" disabled={saving} onClick={stay}>Отменить</Button>
-            <Button disabled={saving} onClick={leave}>Выйти</Button>
+            <Button size="large" className="reminder-primary" use="accent" disabled={saving} onClick={leave}>Закрыть</Button>
+            <Button size="large" disabled={saving} onClick={stay}>Отмена</Button>
           </div>
         </Modal.Footer>
       </Modal>
-  );
+    );
+  }
 
   if (editing && initial && confirmDelete) {
     const back = () => {
@@ -163,19 +165,18 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
       }
     };
     return (
-      <Modal onClose={back} width="min(480px, 96vw)">
+      <Modal alignTop noClose mobileAppearance="top" disableClose={saving} onClose={back} width="min(700px, 96vw)">
         <Modal.Header>Удалить напоминание?</Modal.Header>
         <Modal.Body>
-          <p>Напоминание «{initial.title}» будет удалено.</p>
+          <p className={s.confirmMessage}>Напоминание «{initial.title}» будет удалено. Уверены, что хотите удалить это напоминание?</p>
           {deleteError && <p role="alert" className={s.error}>Не удалось удалить напоминание. Попробуйте ещё раз.</p>}
         </Modal.Body>
         <Modal.Footer>
           <div className="reminder-actions">
-            <Button size="medium" disabled={saving} onClick={back}>Отменить</Button>
-            <Button size="medium" use="danger" loading={saving} onClick={deleteReminder}>Удалить</Button>
+            <Button size="large" className="reminder-primary" use="accent" loading={saving} onClick={deleteReminder}>Удалить</Button>
+            <Button size="large" disabled={saving} onClick={back}>Отменить</Button>
           </div>
         </Modal.Footer>
-        {exitPrompt}
       </Modal>
     );
   }
@@ -317,7 +318,6 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
           )}
         </div>
       </Modal.Footer>
-      {exitPrompt}
     </Modal>
   );
 }
