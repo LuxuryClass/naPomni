@@ -66,4 +66,7 @@
   overflow-wrap: anywhere;
 }
 
-.details dt { color: var(--text-secondary); }
+.details dt { font-weight: 600; }
+
+.confirmMessage { padding-block: 16px; overflow-wrap: anywhere; }
+.error { color: var(--urgent); }

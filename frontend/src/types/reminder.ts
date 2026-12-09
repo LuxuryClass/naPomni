@@ -2,6 +2,9 @@ import type { RepeatUnit } from './enums';
 
 export interface Reminder {
   id: string;
+  authorName?: string;
+  nextDate?: string;
+  lastSentAt?: string;
   title: string;
   description: string;
   date: string;

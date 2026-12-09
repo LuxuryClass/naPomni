@@ -241,7 +241,10 @@ export function MainPage() {
           onClose={() => setViewedId(null)}
           onEdit={openEdit}
           onComplete={handleComplete}
-          onDuplicate={source => setForm({ initial: source, editing: false })}
+          onDelete={async id => {
+            await remove(id);
+            show('Напоминание удалено');
+          }}
         />
       )}
 
@@ -250,10 +253,6 @@ export function MainPage() {
           teams={TEAMS}
           initial={form.initial}
           editing={form.editing}
-          onDelete={async id => {
-            await remove(id);
-            show('Напоминание удалено');
-          }}
           defaultTeamId={activeTeamId}
           onClose={() => setForm(null)}
           onSubmit={draft => handleSubmit(draft, form.editing ? form.initial ?? undefined : undefined)}

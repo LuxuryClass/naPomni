@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Button, Modal } from '@skbkontur/react-ui';
 import type { Reminder, Team } from '../../../types';
 import { ReminderDate } from '../ReminderDate/ReminderDate';
@@ -15,13 +15,53 @@ interface Props {
   onClose: () => void;
   onEdit: (reminder: Reminder) => void;
   onComplete: (id: string) => Promise<void>;
-  onDuplicate: (reminder: Reminder) => void;
+  onDelete: (id: string) => Promise<void>;
 }
 
-export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComplete, onDuplicate }: Props) {
+export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComplete, onDelete }: Props) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
+  const [saving, setSaving] = useState(false);
   const titleId = useId();
   const { items, loading, error } = useChannels(reminder.teamId);
   const chats = items.filter(chat => reminder.channelTargetIds?.includes(chat.channelTargetId));
+  if (confirmDelete) {
+    const back = () => {
+      if (!saving) {
+        setDeleteError(false);
+        setConfirmDelete(false);
+      }
+    };
+    const deleteReminder = async () => {
+      if (saving) return;
+      setSaving(true);
+      setDeleteError(false);
+      try {
+        await onDelete(reminder.id);
+        onClose();
+      } catch {
+        setDeleteError(true);
+      } finally {
+        setSaving(false);
+      }
+    };
+    return (
+      <Modal alignTop noClose mobileAppearance="top" disableClose={saving} onClose={back} width="min(700px, 96vw)">
+        <Modal.Header>Удалить напоминание?</Modal.Header>
+        <Modal.Body>
+          <p className={s.confirmMessage}>Напоминание «{reminder.title}» будет удалено. Уверены, что хотите удалить это напоминание?</p>
+          {deleteError && <p role="alert" className={s.error}>Не удалось удалить напоминание. Попробуйте ещё раз.</p>}
+        </Modal.Body>
+        <Modal.Footer>
+          <div className="reminder-actions">
+            <Button size="large" className="reminder-primary" use="accent" loading={saving} onClick={deleteReminder}>Удалить</Button>
+            <Button size="large" disabled={saving} onClick={back}>Отменить</Button>
+          </div>
+        </Modal.Footer>
+      </Modal>
+    );
+  }
+
   return (
     <Modal onClose={onClose} width="min(800px, 96vw)" aria-labelledby={titleId}>
       <Modal.Header>
@@ -44,16 +84,17 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
         <dl className={s.details}>
           <dt>Когда</dt><dd>{formatFull(reminder.date)}</dd>
           <dt>Повтор</dt><dd>{formatRepeat(reminder)}</dd>
-          <dt>Куда придёт</dt><dd>{loading ? 'Загрузка…' : error ?? (chats.map(chat => chat.title).join(', ') || 'Чаты не указаны')}</dd>
-          <dt>Последний раз</dt><dd>Нет данных</dd>
-          <dt>Команда</dt><dd>{team?.name ?? 'Не указана'}</dd>
+          <dt>Следующая дата</dt><dd>{reminder.nextDate ? formatFull(reminder.nextDate) : '—'}</dd>
+          <dt>Чаты доставки</dt><dd>{loading ? 'Загрузка…' : error ?? (chats.map(chat => chat.title).join(', ') || 'Чаты не указаны')}</dd>
+          <dt>Последний раз</dt><dd>{reminder.lastSentAt ? formatFull(reminder.lastSentAt) : '—'}</dd>
+          <dt>Автор</dt><dd>{reminder.authorName ?? '—'}</dd>
         </dl>
       </Modal.Body>
 
       <Modal.Footer>
         <div className="reminder-actions">
-          <Button size="medium" onClick={() => { onClose(); onEdit(reminder); }}>Редактировать</Button>
-          <Button size="medium" className="reminder-primary" use="accent" onClick={() => { onClose(); onDuplicate(reminder); }}>Дублировать</Button>
+          <Button size="medium" className="reminder-primary" use="accent" onClick={() => { onClose(); onEdit(reminder); }}>Редактировать</Button>
+          <Button size="medium" onClick={() => setConfirmDelete(true)}>Удалить</Button>
         </div>
       </Modal.Footer>
     </Modal>

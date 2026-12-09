@@ -1,7 +1,7 @@
 // src/components/reminders/ReminderFormModal.tsx
 import { useEffect, useMemo, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
-import { Button, DatePicker, Input, Modal, Select, Textarea, Token, TokenInput, TokenInputType } from '@skbkontur/react-ui';
+import { Button, Checkbox, DatePicker, Input, Modal, Select, Textarea, Token, TokenInput, TokenInputType } from '@skbkontur/react-ui';
 import type { ChannelTarget, Reminder, ReminderDraft, RepeatUnit, Team } from '../../../types';
 import { formatTime, fromPickerValue, toPickerValue } from '../../../utils/date';
 import { useChannels } from '../../../hooks/useChannels';
@@ -10,14 +10,13 @@ import s from './ReminderFormModal.module.css';
 interface Props {
   teams: Team[];
   editing: boolean;
-  onDelete: (id: string) => Promise<void>;
   initial: Reminder | null;
   defaultTeamId?: string;
   onClose: () => void;
   onSubmit: (draft: ReminderDraft) => Promise<void>;
 }
 
-export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onClose, onSubmit, onDelete }: Props) {
+export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onClose, onSubmit }: Props) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [date, setDate] = useState(initial ? toPickerValue(initial.date) : '');
   const [time, setTime] = useState(initial ? formatTime(initial.date) : '10:00');
@@ -66,8 +65,6 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
     if (blocker.state === 'blocked') blocker.proceed();
     onClose();
   };
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteError, setDeleteError] = useState(false);
   const [errors, setErrors] = useState<{
     title?: boolean;
     date?: boolean;
@@ -144,64 +141,22 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
     );
   }
 
-  if (editing && initial && confirmDelete) {
-    const back = () => {
-      if (!saving) {
-        setDeleteError(false);
-        setConfirmDelete(false);
-      }
-    };
-    const deleteReminder = async () => {
-      if (saving) return;
-      setSaving(true);
-      setDeleteError(false);
-      try {
-        await onDelete(initial.id);
-        onClose();
-      } catch {
-        setDeleteError(true);
-      } finally {
-        setSaving(false);
-      }
-    };
-    return (
-      <Modal alignTop noClose mobileAppearance="top" disableClose={saving} onClose={back} width="min(700px, 96vw)">
-        <Modal.Header>Удалить напоминание?</Modal.Header>
-        <Modal.Body>
-          <p className={s.confirmMessage}>Напоминание «{initial.title}» будет удалено. Уверены, что хотите удалить это напоминание?</p>
-          {deleteError && <p role="alert" className={s.error}>Не удалось удалить напоминание. Попробуйте ещё раз.</p>}
-        </Modal.Body>
-        <Modal.Footer>
-          <div className="reminder-actions">
-            <Button size="large" className="reminder-primary" use="accent" loading={saving} onClick={deleteReminder}>Удалить</Button>
-            <Button size="large" disabled={saving} onClick={back}>Отменить</Button>
-          </div>
-        </Modal.Footer>
-      </Modal>
-    );
-  }
-
   return (
     <Modal onClose={requestClose} width="min(780px, 96vw)">
-      <Modal.Header>{editing ? 'Редактировать напоминание' : 'Создать напоминание'}</Modal.Header>
+      <Modal.Header>{editing ? 'Редактирование напоминания' : 'Создать напоминание'}</Modal.Header>
       <Modal.Body>
         <div className={s.form}>
           <label className={s.field}>
             <span className={s.label}>Название напоминания *</span>
-            <Input size="medium" value={title} onValueChange={setTitle} placeholder="Например, продлить лицензии" width="100%" maxLength={200} error={errors.title} />
+            <Input size="medium" value={title} onValueChange={setTitle} placeholder="Название напоминания" width="100%" maxLength={200} error={errors.title} />
           </label>
           <label className={s.field}>
-            <span className={s.label}>Описание</span>
-            <Textarea size="medium" value={description} onValueChange={setDescription} rows={3} width="100%" placeholder="Подробности — их увидит только команда" />
+            <span className={s.label}>Описание задачи</span>
+            <Textarea size="medium" value={description} onValueChange={setDescription} rows={1} width="100%" placeholder="Описание задачи" />
           </label>
-          <div className={s.schedule}>
-            <label className={s.field}>
-              <span className={s.label}>Дата *</span>
-              <DatePicker size="medium" value={date} onValueChange={setDate} width="100%" error={errors.date} />
-              {errors.dateText && (
-                <span className={s.error}>{errors.dateText}</span>
-              )}
-            </label>
+          <fieldset className={s.group}>
+            <legend>Когда</legend>
+            <div className={s.schedule}>
             <label className={s.field}>
               <span className={s.label}>Время *</span>
               <Input size="medium"
@@ -219,35 +174,36 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
                 : <span className={s.hint}>По местному времени</span>}
             </label>
             <label className={s.field}>
-              <span className={s.label}>Повтор</span>
-              <Select<'none' | 'repeat'> size="medium"
-                items={[[ 'none', 'Без повтора' ], [ 'repeat', 'Повторять' ]]}
-                value={repeatMode}
-                onValueChange={setRepeatMode}
-                width="100%"
-              />
+              <span className={s.label}>Дата *</span>
+              <DatePicker size="medium" value={date} onValueChange={setDate} width="100%" error={errors.date} />
+              {errors.dateText && (
+                <span className={s.error}>{errors.dateText}</span>
+              )}
             </label>
-            {repeatMode === 'repeat' && (
-              <div className={s.field}>
-                <div className={s.repeatRow}>
-                  <label className={s.field}>
-                    <span className={s.label}>Интервал *</span>
-                    <Input size="medium" value={repeatEvery} onValueChange={setRepeatEvery} error={errors.repeat} width="100%" />
-                  </label>
-                  <label className={s.field}>
-                    <span className={s.label}>Единица периода</span>
-                    <Select<RepeatUnit> size="medium"
-                      items={[[ 'Day', 'Дни' ], [ 'Week', 'Недели' ], [ 'Month', 'Месяцы' ], [ 'Year', 'Годы' ]]}
-                      value={repeatUnit}
-                      onValueChange={setRepeatUnit}
-                      width="100%"
-                    />
-                  </label>
-                </div>
-                {errors.repeat && <span className={s.error}>Введите целое число от 1 до 2147483647</span>}
-              </div>
-            )}
-          </div>
+            </div>
+          </fieldset>
+          <fieldset className={s.group}>
+            <legend>Повтор</legend>
+            <div className={s.repeatRow}>
+              <label className={s.field}>
+                <span className={s.label}>Интервал *</span>
+                <Input size="medium" disabled={repeatMode === 'none'} value={repeatEvery} onValueChange={setRepeatEvery} error={repeatMode === 'repeat' && errors.repeat} width="100%" />
+              </label>
+              <label className={s.field}>
+                <span className={s.label}>Единица периода</span>
+                <Select<RepeatUnit> size="medium" disabled={repeatMode === 'none'}
+                  items={[[ 'Day', 'Дни' ], [ 'Week', 'Недели' ], [ 'Month', 'Месяцы' ], [ 'Year', 'Годы' ]]}
+                  value={repeatUnit}
+                  onValueChange={setRepeatUnit}
+                  width="100%"
+                />
+              </label>
+            </div>
+            {repeatMode === 'repeat' && errors.repeat && <span className={s.error}>Введите целое число от 1 до 2147483647</span>}
+            <Checkbox checked={repeatMode === 'none'} onValueChange={checked => setRepeatMode(checked ? 'none' : 'repeat')}>
+              Не повторять
+            </Checkbox>
+          </fieldset>
           <label className={s.field}>
             <span className={s.label}>Команда *</span>
             <Select<string> size="medium"
@@ -260,7 +216,7 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
                 setChannelTargetIds([]);
                 setErrors(previous => ({ ...previous, team: false, channels: false }));
               }}
-              width="100%"
+              width="min(220px, 100%)"
             />
             {errors.team && <span className={s.error}>Выберите команду</span>}
           </label>
@@ -311,11 +267,7 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
       <Modal.Footer>
         <div className="reminder-actions">
           <Button size="medium" className="reminder-primary" use="accent" loading={saving} disabled={Boolean(teamId) && (channelsLoading || Boolean(channelsError))} onClick={submit}>Сохранить</Button>
-          {editing && initial ? (
-            <Button size="medium" disabled={saving} onClick={() => setConfirmDelete(true)}>Удалить</Button>
-          ) : (
-            <Button size="medium" onClick={requestClose}>Отменить</Button>
-          )}
+          <Button size="medium" onClick={requestClose}>Отменить</Button>
         </div>
       </Modal.Footer>
     </Modal>

@@ -19,13 +19,14 @@
 
 .repeatRow {
   display: grid;
-  grid-template-columns: minmax(85px, 2fr) minmax(145px, 3fr);
+  grid-template-columns: repeat(2, minmax(0, 160px));
   gap: 12px;
 }
 
-.label {
+.label,
+.group legend {
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .error {
@@ -40,14 +41,26 @@
 
 .schedule {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 112px) minmax(0, 170px);
   align-items: start;
   gap: 14px;
 }
 
-@media (max-width: 680px) {
-  .schedule > :has(.repeatRow) { grid-column: 1 / -1; }
+.group {
+  display: grid;
+  min-width: 0;
+  border: 0;
+  gap: 10px;
 }
+
+.group legend {
+  margin-bottom: 8px;
+}
+
+/* .group .label {
+  font-size: 14px;
+  font-weight: 400;
+} */
 
 @media (max-width: 480px) {
   .schedule, .repeatRow { grid-template-columns: 1fr; }
