@@ -6,6 +6,7 @@ import { ROUTES } from './routes';
 const router = createBrowserRouter([
   { path: ROUTES.main, element: <MainPage /> },
   { path: ROUTES.teamReminders, element: <MainPage /> },
+  { path: ROUTES.teamEditor, element: <MainPage teamEditor /> },
   { path: ROUTES.profile, element: <ProfilePage /> },
   { path: '*', element: <Navigate to={ROUTES.main} replace /> },
 ]);

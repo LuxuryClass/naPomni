@@ -1,6 +1,6 @@
 import { generatePath, Link, useParams } from 'react-router-dom';
 import { ROUTES } from '../../../routes';
-import { Settings, People } from '@skbkontur/react-icons';
+import { Add, Settings, People } from '@skbkontur/react-icons';
 import { ScrollContainer } from '@skbkontur/react-ui';
 import type { Team, UserProfile } from '../../../types';
 import s from './Sidebar.module.css';
@@ -10,6 +10,7 @@ interface Props {
   reminderCountsByTeam: ReadonlyMap<string, number>;
   user: UserProfile;
   onProfile: () => void;
+  onCreateTeam: () => void;
 }
 
 function TeamBadge({ team, size }: { team: Team; size: number }) {
@@ -20,7 +21,7 @@ function TeamBadge({ team, size }: { team: Team; size: number }) {
   );
 }
 
-export function Sidebar({ teams, reminderCountsByTeam, user, onProfile }: Props) {
+export function Sidebar({ teams, reminderCountsByTeam, user, onProfile, onCreateTeam }: Props) {
   const { teamId } = useParams();
   const initials = user.name.trim().split(/\s+/)
     .slice(0, 2)
@@ -64,6 +65,9 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onProfile }: Props)
                 </Link>
               );
             })}
+            <button type="button" className={s.createTeam} onClick={onCreateTeam} aria-haspopup="dialog">
+              <Add size={16} /> Создать команду
+            </button>
           </nav>
         </ScrollContainer>
       </div>

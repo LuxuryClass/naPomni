@@ -1,10 +1,10 @@
 // src/pages/MainPage/MainPage.tsx
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { generatePath, Link, useParams } from 'react-router-dom';
 import { ReminderFormModal } from '../../components/reminders/ReminderFormModal/ReminderFormModal';
 import { ROUTES } from '../../routes';
-import { Add, Calendar, Search } from '@skbkontur/react-icons';
-import { Button, Input, Loader, Tabs, Toast } from '@skbkontur/react-ui';
+import { Add, ArrowChevronLeft, Calendar, MenuDots, Search } from '@skbkontur/react-icons';
+import { Button, Input, Loader, Modal, Tabs, Toast } from '@skbkontur/react-ui';
 import { CalendarPanel } from '../../components/calendar/CalendarPanel/CalendarPanel';
 import { Sidebar } from '../../components/layout/Sidebar/Sidebar';
 import { ReminderCard } from '../../components/reminders/ReminderCard/ReminderCard';
@@ -30,11 +30,12 @@ interface ToastState {
   text: string;
 }
 
-export function MainPage() {
+export function MainPage({ teamEditor = false }: { teamEditor?: boolean }) {
   const { items, loading, error, reload, create, update, remove } = useReminders();
   const { teamId: activeTeamId } = useParams();
   const activeTeam = TEAMS.find(team => team.id === activeTeamId);
   const [query, setQuery] = useState('');
+  const [creatingTeam, setCreatingTeam] = useState(false);
   const [view, setView] = useState<ReminderView>('active');
   const [form, setForm] = useState<{ initial: Reminder | null; editing: boolean } | null>(null);
   const [viewedId, setViewedId] = useState<string | null>(null);
@@ -152,18 +153,36 @@ export function MainPage() {
     ));
 
   return (
-    <div className={s.app} data-modal-open={Boolean(viewedReminder || form)}>
+    <div className={s.app} data-modal-open={Boolean(viewedReminder || form || creatingTeam)}>
       <Sidebar
         teams={TEAMS}
+        onCreateTeam={() => setCreatingTeam(true)}
         reminderCountsByTeam={reminderCountsByTeam}
         user={CURRENT_USER}
         onProfile={() => show('Профиль появится в следующей итерации')}
       />
 
+      {teamEditor && activeTeam ? (
+        <main className={s.content}>
+          <header className={s.editorHeader}>
+            <Link className={s.headerLink} to={generatePath(ROUTES.teamReminders, { teamId: activeTeam.id })}
+              aria-label={`К напоминаниям команды «${activeTeam.name}»`}>
+              <ArrowChevronLeft size={20} />
+            </Link>
+            <h1>Редактор команды</h1>
+          </header>
+        </main>
+      ) : (
       <main className={s.content}>
         <header className={s.header}>
           <div className={s.headerTop}>
             <h1>{activeTeam?.name ?? 'Все напоминания'}</h1>
+            {activeTeam && (
+              <Link className={s.headerLink} to={generatePath(ROUTES.teamEditor, { teamId: activeTeam.id })}
+                aria-label="Редактировать команду" title="Редактировать команду">
+                <MenuDots size={20} />
+              </Link>
+            )}
             <div className={s.spacer} />
             <Button className="kontur-accent" size="medium" use="accent" icon={<Add size={16} />} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
           </div>
@@ -232,6 +251,17 @@ export function MainPage() {
           </div>
         )}
       </main>
+      )}
+
+      {creatingTeam && (
+        <Modal onClose={() => setCreatingTeam(false)} width="min(480px, 96vw)">
+          <Modal.Header>Создать команду</Modal.Header>
+          <Modal.Body>Здесь появится форма создания команды.</Modal.Body>
+          <Modal.Footer>
+            <Button onClick={() => setCreatingTeam(false)}>Закрыть</Button>
+          </Modal.Footer>
+        </Modal>
+      )}
 
       {viewedReminder && (
         <ReminderDetailsModal

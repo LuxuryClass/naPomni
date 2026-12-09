@@ -42,13 +42,34 @@ body:has(.app[data-modal-open='true']) {
   background: var(--bg);
 }
 
+.editorHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 40px;
+}
+
+.headerLink {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--text);
+  border-radius: 6px;
+}
+
+.headerLink:hover {
+  background: var(--rail);
+}
+
 .headerTop {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.headerTop h1 {
+.headerTop h1,
+.editorHeader h1 {
   font-weight: 700;
   margin: 0;
   font-size: 32px;

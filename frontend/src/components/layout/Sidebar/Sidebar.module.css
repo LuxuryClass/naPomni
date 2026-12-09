@@ -78,8 +78,23 @@
 }
 
 .teamBtn:hover,
+.createTeam:hover,
 .teamBtn[aria-current="page"] {
   background: var(--surface);
+}
+
+.createTeam {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 54px;
+  border: 1px dashed currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
 }
 
 .badge {
