@@ -65,24 +65,9 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.TryAddSingleton<ITelegramBotClient>(_ =>
-        {
-            var botToken = configuration["Telegram:BotToken"]?.Trim();
-            if (string.IsNullOrWhiteSpace(botToken))
-                throw new InvalidOperationException("Не задан Telegram__BotToken.");
-
-            if (botToken.EndsWith(':'))
-                throw new InvalidOperationException("Некорректный Telegram__BotToken.");
-
-            try
-            {
-                return new TelegramBotClient(new TelegramBotClientOptions(botToken) { RetryThreshold = 0 });
-            }
-            catch (ArgumentException)
-            {
-                throw new InvalidOperationException("Некорректный Telegram__BotToken.");
-            }
-        });
+            TelegramClientFactory.Create(configuration["Telegram:BotToken"]));
         services.TryAddSingleton<IChannelSender, TelegramSender>();
+        services.TryAddSingleton<IChannelUpdatesReader, TelegramUpdatesReader>();
         services.TryAddScoped<IChannelConnector>(provider =>
             new TelegramConnector(provider.GetRequiredService<ITelegramBotClient>));
     }
