@@ -3,7 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { generatePath, Link, useParams } from 'react-router-dom';
 import { ReminderFormModal } from '../../components/reminders/ReminderFormModal/ReminderFormModal';
 import { ROUTES } from '../../routes';
-import { Add, ArrowChevronLeft, Calendar, Search } from '@skbkontur/react-icons';
+import { IconArrowCLeftRegular20 } from '@skbkontur/icons/IconArrowCLeftRegular20';
+import { IconCalendarRegular32 } from '@skbkontur/icons/IconCalendarRegular32';
+import { IconPlusRegular16 } from '@skbkontur/icons/IconPlusRegular16';
+import { IconSearchLoupeRegular20 } from '@skbkontur/icons/IconSearchLoupeRegular20';
 import { IconFoldersRegular64 } from "@skbkontur/icons/IconFoldersRegular64";
 import { Button, Input, Loader, Modal, Tabs, Toast } from '@skbkontur/react-ui';
 import { CalendarPanel } from '../../components/calendar/CalendarPanel/CalendarPanel';
@@ -31,7 +34,7 @@ interface ToastState {
   text: string;
 }
 
-export function MainPage({ teamEditor = false }: { teamEditor?: boolean }) {
+export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEditor' | 'settings' }) {
   const { items, loading, error, reload, create, update, remove } = useReminders();
   const { teamId: activeTeamId } = useParams();
   const activeTeam = TEAMS.find(team => team.id === activeTeamId);
@@ -160,17 +163,18 @@ export function MainPage({ teamEditor = false }: { teamEditor?: boolean }) {
         onCreateTeam={() => setCreatingTeam(true)}
         reminderCountsByTeam={reminderCountsByTeam}
         user={CURRENT_USER}
-        onProfile={() => show('Профиль появится в следующей итерации')}
       />
 
-      {teamEditor && activeTeam ? (
+      {page !== 'reminders' ? (
         <main className={s.content}>
           <header className={s.editorHeader}>
-            <Link className={s.headerLink} to={generatePath(ROUTES.teamReminders, { teamId: activeTeam.id })}
+            {page === 'teamEditor' && activeTeam && (
+              <Link className={s.headerLink} to={generatePath(ROUTES.teamReminders, { teamId: activeTeam.id })}
               aria-label={`К напоминаниям команды «${activeTeam.name}»`}>
-              <ArrowChevronLeft size={20} />
-            </Link>
-            <h1>Информация о команде</h1>
+              <IconArrowCLeftRegular20 align="none" />
+              </Link>
+            )}
+            <h1>{page === 'settings' ? 'Настройки' : 'Информация о команде'}</h1>
           </header>
         </main>
       ) : (
@@ -179,7 +183,7 @@ export function MainPage({ teamEditor = false }: { teamEditor?: boolean }) {
           <div className={s.headerTop}>
             <h1>{activeTeam?.name ?? 'Все напоминания'}</h1>
             <div className={s.spacer} />
-            <Button className="kontur-accent" size="medium" use="accent" icon={<Add size={16} />} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
+            <Button className="kontur-accent" size="medium" use="accent" icon={<IconPlusRegular16 />} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
           </div>
           <div className={s.search}>
             <Input
@@ -187,7 +191,7 @@ export function MainPage({ teamEditor = false }: { teamEditor?: boolean }) {
               value={query}
               onValueChange={setQuery}
               placeholder="Найти напоминание"
-              rightIcon={<Search size={20} disableCompensation />}
+              rightIcon={<IconSearchLoupeRegular20 align="none" />}
               width="100%"
             />
           </div>
@@ -217,7 +221,7 @@ export function MainPage({ teamEditor = false }: { teamEditor?: boolean }) {
                 </section>
               ) : displayedReminders.length === 0 ? (
                 <div className={s.state}>
-                  <Calendar size={32} color="#9AA0A8" />
+                  <IconCalendarRegular32 color="#9AA0A8" align="none" />
                   <p>{query.trim() || activeTeamId
                     ? 'Ничего не найдено. Измените запрос или фильтр.'
                     : 'Пока нет активных напоминаний.'}</p>

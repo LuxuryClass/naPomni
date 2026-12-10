@@ -40,7 +40,7 @@
   white-space: nowrap;
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
   color: var(--text);
   font-weight: 600;
 }
@@ -156,7 +156,7 @@
 }
 
 .row,
-.userBtn {
+.userInfo {
   display: flex;
   align-items: center;
   padding: 0 7px;
@@ -167,7 +167,6 @@
   border: none;
   background: transparent;
   border-radius: 12px;
-  cursor: pointer;
   color: var(--text);
   font-family: inherit;
   font-size: 16px;
@@ -178,13 +177,14 @@
 }
 
 .row:hover,
-.row:focus-visible,
-.userBtn:focus-visible,
-.userBtn:hover {
+.row[aria-current="page"],
+.row:focus-visible {
   background: var(--surface);
 }
 
 .row {
+  cursor: pointer;
+  text-decoration: none;
   height: 68px;
   margin-inline: -7px;
   width: calc(100% + 14px);
@@ -205,14 +205,14 @@
 
 .iconSlot svg {
   flex-shrink: 0;
+  transform: translateY(1px)
 }
 
-.userBtn {
+.userInfo {
   margin-top: 22px;
   gap: 22px;
   height: 56px;
   text-align: left;
-  text-decoration: none;
 }
 
 .avatar {
@@ -253,8 +253,7 @@
 }
 
 .teamBtn:focus-visible,
-.row:focus-visible,
-.userBtn:focus-visible {
+.row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

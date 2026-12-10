@@ -1,6 +1,9 @@
-import { generatePath, Link, useParams } from 'react-router-dom';
+import { generatePath, Link, NavLink, useParams } from 'react-router-dom';
 import { ROUTES } from '../../../routes';
-import { Add, MenuDots, Settings, People } from '@skbkontur/react-icons';
+import { IconPeople3Regular32 } from '@skbkontur/icons/IconPeople3Regular32';
+import { IconPlusRegular16 } from '@skbkontur/icons/IconPlusRegular16';
+import { IconSettingsGearRegular32 } from '@skbkontur/icons/IconSettingsGearRegular32';
+import { IconUiMenuDots3HRegular20 } from '@skbkontur/icons/IconUiMenuDots3HRegular20';
 import { ScrollContainer } from '@skbkontur/react-ui';
 import type { Team, UserProfile } from '../../../types';
 import s from './Sidebar.module.css';
@@ -9,7 +12,6 @@ interface Props {
   teams: Team[];
   reminderCountsByTeam: ReadonlyMap<string, number>;
   user: UserProfile;
-  onProfile: () => void;
   onCreateTeam: () => void;
 }
 
@@ -21,7 +23,7 @@ function TeamBadge({ team, size }: { team: Team; size: number }) {
   );
 }
 
-export function Sidebar({ teams, reminderCountsByTeam, user, onProfile, onCreateTeam }: Props) {
+export function Sidebar({ teams, reminderCountsByTeam, user, onCreateTeam }: Props) {
   const { teamId } = useParams();
   const initials = user.name.trim().split(/\s+/)
     .slice(0, 2)
@@ -38,7 +40,7 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onProfile, onCreate
       </div>
 
       <div className={s.caption}>
-        <People size={28}  />
+        <IconPeople3Regular32 size={32} align="none" />
         <span>Все команды</span>
       </div>
 
@@ -66,33 +68,33 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onProfile, onCreate
                 {selected && (
                   <Link className={s.teamEditor} to={generatePath(ROUTES.teamEditor, { teamId: team.id })}
                     aria-label={`Редактировать команду «${team.name}»`} title="Редактировать команду">
-                    <MenuDots size={20} />
+                    <IconUiMenuDots3HRegular20 align="none" />
                   </Link>
                 )}
                 </div>
               );
             })}
             <button type="button" className={s.createTeam} onClick={onCreateTeam} aria-haspopup="dialog">
-              <Add size={16} /> Создать команду
+              <IconPlusRegular16 align="none" /> Создать команду
             </button>
           </nav>
         </ScrollContainer>
       </div>
 
-      <button type="button" className={s.row} onClick={onProfile}>
+      <NavLink className={s.row} to={ROUTES.settings}>
         <span className={s.iconSlot} aria-hidden="true">
-          <Settings size={40}  />
+          <IconSettingsGearRegular32 size={40} align="none"/>
         </span>
         <span>Настройки</span>
-      </button>
+      </NavLink>
 
-      <Link to={ROUTES.profile} className={s.userBtn} title={user.name}>
+      <div className={s.userInfo}>
         <span className={s.avatar} aria-hidden="true">{initials}</span>
         <span className={s.userMeta}>
           <b>{user.name}</b>
           <small>{user.email}</small>
         </span>
-      </Link>
+      </div>
     </aside>
   );
 }
