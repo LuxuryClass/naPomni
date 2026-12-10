@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@skbkontur/icons": "^2.1.1",
     "@skbkontur/react-icons": "^5.2.10",
     "@skbkontur/react-ui": "^6.5.2",
     "react": "^19.3.1",

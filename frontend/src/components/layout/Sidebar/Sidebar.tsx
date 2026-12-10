@@ -1,6 +1,6 @@
 import { generatePath, Link, useParams } from 'react-router-dom';
 import { ROUTES } from '../../../routes';
-import { Add, Settings, People } from '@skbkontur/react-icons';
+import { Add, MenuDots, Settings, People } from '@skbkontur/react-icons';
 import { ScrollContainer } from '@skbkontur/react-ui';
 import type { Team, UserProfile } from '../../../types';
 import s from './Sidebar.module.css';
@@ -50,8 +50,8 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onProfile, onCreate
               const reminderCount = reminderCountsByTeam.get(team.id) ?? 0;
 
               return (
+                <div key={team.id} className={s.teamRow}>
                 <Link
-                  key={team.id}
                   to={selected ? ROUTES.main : generatePath(ROUTES.teamReminders, { teamId: team.id })}
                   aria-current={selected ? 'page' : undefined}
                   className={s.teamBtn}
@@ -63,6 +63,13 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onProfile, onCreate
                     <span className={s.teamCountValue}>{reminderCount}</span>
                   </span>
                 </Link>
+                {selected && (
+                  <Link className={s.teamEditor} to={generatePath(ROUTES.teamEditor, { teamId: team.id })}
+                    aria-label={`Редактировать команду «${team.name}»`} title="Редактировать команду">
+                    <MenuDots size={20} />
+                  </Link>
+                )}
+                </div>
               );
             })}
             <button type="button" className={s.createTeam} onClick={onCreateTeam} aria-haspopup="dialog">

@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { generatePath, Link, useParams } from 'react-router-dom';
 import { ReminderFormModal } from '../../components/reminders/ReminderFormModal/ReminderFormModal';
 import { ROUTES } from '../../routes';
-import { Add, ArrowChevronLeft, Calendar, MenuDots, Search } from '@skbkontur/react-icons';
+import { Add, ArrowChevronLeft, Calendar, Search } from '@skbkontur/react-icons';
+import { IconFoldersRegular64 } from "@skbkontur/icons/IconFoldersRegular64";
 import { Button, Input, Loader, Modal, Tabs, Toast } from '@skbkontur/react-ui';
 import { CalendarPanel } from '../../components/calendar/CalendarPanel/CalendarPanel';
 import { Sidebar } from '../../components/layout/Sidebar/Sidebar';
@@ -169,7 +170,7 @@ export function MainPage({ teamEditor = false }: { teamEditor?: boolean }) {
               aria-label={`К напоминаниям команды «${activeTeam.name}»`}>
               <ArrowChevronLeft size={20} />
             </Link>
-            <h1>Редактор команды</h1>
+            <h1>Информация о команде</h1>
           </header>
         </main>
       ) : (
@@ -177,12 +178,6 @@ export function MainPage({ teamEditor = false }: { teamEditor?: boolean }) {
         <header className={s.header}>
           <div className={s.headerTop}>
             <h1>{activeTeam?.name ?? 'Все напоминания'}</h1>
-            {activeTeam && (
-              <Link className={s.headerLink} to={generatePath(ROUTES.teamEditor, { teamId: activeTeam.id })}
-                aria-label="Редактировать команду" title="Редактировать команду">
-                <MenuDots size={20} />
-              </Link>
-            )}
             <div className={s.spacer} />
             <Button className="kontur-accent" size="medium" use="accent" icon={<Add size={16} />} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
           </div>
@@ -214,12 +209,18 @@ export function MainPage({ teamEditor = false }: { teamEditor?: boolean }) {
                 <Tabs.Tab className={s.viewTab} id="active" style={{ paddingBlock: 0, marginRight: 20 }}>Активные</Tabs.Tab>
                 <Tabs.Tab className={s.viewTab} id="archive" style={{ paddingBlock: 0, marginLeft: 0 }}>Архив</Tabs.Tab>
               </Tabs>
-              {displayedReminders.length === 0 ? (
+              {view === 'archive' && !query.trim() && displayedReminders.length === 0 ? (
+                <section className={s.emptyArchive}>
+                  <IconFoldersRegular64 aria-hidden="true" />
+                  <h2>Нет архивных напоминаний</h2>
+                  <p>{activeTeam ? 'Для этой команды пока что нет архивных напоминаний.' : 'Пока ни у одной команды нет архивных напоминаний.'}</p>
+                </section>
+              ) : displayedReminders.length === 0 ? (
                 <div className={s.state}>
                   <Calendar size={32} color="#9AA0A8" />
                   <p>{query.trim() || activeTeamId
                     ? 'Ничего не найдено. Измените запрос или фильтр.'
-                    : view === 'archive' ? 'Архив пока пуст.' : 'Пока нет активных напоминаний.'}</p>
+                    : 'Пока нет активных напоминаний.'}</p>
                 </div>
               ) : view === 'archive' ? (
                 archiveMonths.map(month => (
@@ -232,8 +233,16 @@ export function MainPage({ teamEditor = false }: { teamEditor?: boolean }) {
                 GROUPS.map(({ key, title }) =>
                   grouped[key].length > 0 && (
                     <section className={key === 'today' ? s.todayGroup : undefined} key={key}>
-                      <h2 className={s.groupTitle}>{title}</h2>
-                      <div className={s.groupItems}>
+                      <h2
+                        className={s.groupTitle}
+                        style={key !== 'today' ? { margin: '0 0 20px 10px' } : undefined}
+                      >
+                        {title}
+                      </h2>
+                      <div 
+                        className={s.groupItems} 
+                        style={key !== 'today' ? { margin: '0 10px 0px 10px' } : undefined}
+                      >
                         {renderCards(grouped[key])}
                       </div>
                     </section>

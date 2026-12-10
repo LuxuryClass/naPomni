@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Button, Modal } from '@skbkontur/react-ui';
+import { IconTrashCanRegular64 } from '@skbkontur/icons/IconTrashCanRegular64';
 import type { Reminder, Team } from '../../../types';
 import { ReminderDate } from '../ReminderDate/ReminderDate';
 import { ReminderStatus } from '../ReminderStatus/ReminderStatus';
@@ -46,15 +47,18 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
       }
     };
     return (
-      <Modal alignTop noClose mobileAppearance="top" disableClose={saving} onClose={back} width="min(700px, 96vw)">
-        <Modal.Header>Удалить напоминание?</Modal.Header>
+      <Modal alignTop noClose mobileAppearance="top" disableClose={saving} onClose={back} width="min(700px, 96vw)" aria-labelledby={titleId}>
         <Modal.Body>
+          <div className={s.confirmContent}>
+            <IconTrashCanRegular64 aria-hidden="true" />
+            <h2 id={titleId}>Удалить напоминание?</h2>
           <p className={s.confirmMessage}>Напоминание «{reminder.title}» будет удалено. Уверены, что хотите удалить это напоминание?</p>
           {deleteError && <p role="alert" className={s.error}>Не удалось удалить напоминание. Попробуйте ещё раз.</p>}
+          </div>
         </Modal.Body>
         <Modal.Footer>
           <div className="reminder-actions">
-            <Button size="large" className="reminder-primary" use="accent" loading={saving} onClick={deleteReminder}>Удалить</Button>
+            <Button size="large" use="danger" loading={saving} onClick={deleteReminder}>Удалить</Button>
             <Button size="large" disabled={saving} onClick={back}>Отменить</Button>
           </div>
         </Modal.Footer>

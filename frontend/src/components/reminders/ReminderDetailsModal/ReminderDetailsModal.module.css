@@ -46,7 +46,6 @@
 
   .status {
     margin-inline-start: auto;
-    /* В мобильном Modal.Header до иконки уже оставлено 22px. */
     margin-inline-end: 28px;
   }
 }
@@ -68,5 +67,15 @@
 
 .details dt { font-weight: 600; }
 
-.confirmMessage { padding-block: 16px; overflow-wrap: anywhere; }
+.confirmContent {
+  display: grid;
+  justify-items: center;
+  gap: 30px;
+  padding-block: 40px 24px;
+  text-align: center;
+}
+
+.confirmContent h2 { margin: 0; font-size: 24px; }
+.confirmContent > svg { margin-bottom: calc(47px - 24px); }
+.confirmMessage { font-size: 18px; overflow-wrap: anywhere; }
 .error { color: var(--urgent); }

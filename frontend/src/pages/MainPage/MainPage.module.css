@@ -167,6 +167,28 @@ body:has(.app[data-modal-open='true']) {
   gap: 8px;
 }
 
+.list:has(> .emptyArchive) {
+  display: grid;
+  grid-template-rows: minmax(max-content, 38.8%) auto;
+  align-content: start;
+  align-items: start;
+  gap: 0;
+}
+
+.emptyArchive {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  margin-inline-start: 13%;
+  padding-inline: 16px;
+  text-align: center;
+}
+
+.emptyArchive h2 {
+  margin-top: 16px;
+  font-size: 20px;
+}
+
 .state {
   display: flex;
   flex-direction: column;

@@ -57,7 +57,26 @@
   flex-direction: column;
   gap: 5px;
   margin-left: 13px;
-  max-width: 265px;
+}
+
+.teamRow {
+  display: grid;
+  grid-template-columns: minmax(0, 265px) 36px;
+  align-items: center;
+  border-radius: 12px;
+}
+
+.teamRow:has(.teamEditor) {
+  background: var(--surface);
+}
+
+.teamEditor {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  color: var(--text);
+  background: var(--rail);
+  border-radius: 5px;
 }
 
 .teamBtn {
