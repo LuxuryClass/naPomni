@@ -1,5 +1,5 @@
 // src/mocks.ts
-import type { ChannelTarget, Reminder, Team, UserProfile } from './types';
+import type { ChannelTarget, Reminder, Team } from './types';
 
 export const TEAMS: Team[] = [
   { id: 'platform',   name: 'Платформа',   short: 'П',  color: 'var(--team-blue)' },
@@ -9,12 +9,6 @@ export const TEAMS: Team[] = [
   { id: 'sales',      name: 'Продажи',     short: 'П',  color: 'var(--team-teal)' },
   { id: 'hr',         name: 'HR',          short: 'HR', color: 'var(--team-pink)' },
 ];
-
-export const CURRENT_USER: UserProfile = {
-  name: 'Абоба',
-  email: 'aboba@kontur.ru',
-  id: '1',
-};
 
 // Демонстрационные чаты для проверки формы; реальные подключения пока не загружаются.
 export const CHANNELS_BY_TEAM: Record<string, ChannelTarget[]> = {

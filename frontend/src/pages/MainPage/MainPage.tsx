@@ -1,6 +1,6 @@
 // src/pages/MainPage/MainPage.tsx
 import { useEffect, useMemo, useState } from 'react';
-import { generatePath, Link, useParams } from 'react-router-dom';
+import { generatePath, Link, useOutletContext, useParams } from 'react-router-dom';
 import { ReminderFormModal } from '../../components/reminders/ReminderFormModal/ReminderFormModal';
 import { ROUTES } from '../../routes';
 import { IconArrowCLeftRegular20 } from '@skbkontur/icons/IconArrowCLeftRegular20';
@@ -14,8 +14,9 @@ import { Sidebar } from '../../components/layout/Sidebar/Sidebar';
 import { ReminderCard } from '../../components/reminders/ReminderCard/ReminderCard';
 import { ReminderDetailsModal } from '../../components/reminders/ReminderDetailsModal/ReminderDetailsModal';
 import { useReminders } from '../../hooks/useReminders';
-import { CURRENT_USER, TEAMS } from '../../mocks';
-import type { Reminder, ReminderDraft } from '../../types';
+import { TEAMS } from '../../mocks';
+import { logout } from '../../api/auth';
+import type { Reminder, ReminderDraft, UserProfile } from '../../types';
 import { getGroup, type ReminderGroup } from '../../utils/date';
 import s from './MainPage.module.css';
 
@@ -35,6 +36,7 @@ interface ToastState {
 }
 
 export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEditor' | 'settings' }) {
+  const user = useOutletContext<UserProfile>();
   const { items, loading, error, reload, create, update, remove } = useReminders();
   const { teamId: activeTeamId } = useParams();
   const activeTeam = TEAMS.find(team => team.id === activeTeamId);
@@ -162,12 +164,12 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
         teams={TEAMS}
         onCreateTeam={() => setCreatingTeam(true)}
         reminderCountsByTeam={reminderCountsByTeam}
-        user={CURRENT_USER}
+        user={user}
       />
 
       {page !== 'reminders' ? (
         <main className={s.content}>
-          <header className={s.editorHeader}>
+          <header className={page === 'settings' ? s.settingsHeader : s.editorHeader}>
             {page === 'teamEditor' && activeTeam && (
               <Link className={s.headerLink} to={generatePath(ROUTES.teamReminders, { teamId: activeTeam.id })}
               aria-label={`К напоминаниям команды «${activeTeam.name}»`}>
@@ -175,6 +177,16 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
               </Link>
             )}
             <h1>{page === 'settings' ? 'Настройки' : 'Информация о команде'}</h1>
+            {page === 'settings' && (
+              <Button size="large" onClick={async () => {
+                try {
+                  await logout();
+                  window.location.replace(ROUTES.login);
+                } catch {
+                  show('Не удалось выйти. Попробуйте ещё раз.');
+                }
+              }}>Выйти из аккаунта</Button>
+            )}
           </header>
         </main>
       ) : (

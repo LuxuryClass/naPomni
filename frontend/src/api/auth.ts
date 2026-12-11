@@ -1,0 +1,51 @@
+import type { UserProfile } from '../types';
+
+const sessionKey = 'napomni.demo.session';
+const accountKey = (email: string) => 'napomni.demo.account.' + email;
+
+interface DemoAccount {
+  id: string;
+  salt: string;
+  hash: string;
+}
+
+async function passwordHash(password: string, salt: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(salt), iterations: 600_000 }, key, 256,
+  );
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+
+export function currentUser(): UserProfile | null {
+  const email = sessionStorage.getItem(sessionKey);
+  if (!email) return null;
+  const stored = localStorage.getItem(accountKey(email));
+  if (!stored) return null;
+  const account: DemoAccount = JSON.parse(stored);
+  return { id: account.id, email, name: email.split('@')[0] };
+}
+
+export async function authenticate(mode: 'login' | 'register', inputEmail: string, password: string) {
+  const email = inputEmail.trim().toLowerCase();
+  const key = accountKey(email);
+  if (mode === 'register') {
+    if (password.length < 8 || password.length > 100) throw new Error('Пароль должен содержать от 8 до 100 символов.');
+    const salt = crypto.randomUUID();
+    const account: DemoAccount = { id: crypto.randomUUID(), salt, hash: await passwordHash(password, salt) };
+    if (localStorage.getItem(key)) throw new Error('Эта почта уже зарегистрирована.');
+    localStorage.setItem(key, JSON.stringify(account));
+  } else {
+    const stored = localStorage.getItem(key);
+    const account: DemoAccount | null = stored ? JSON.parse(stored) : null;
+    if (!account || await passwordHash(password, account.salt) !== account.hash) {
+      throw new Error('Неверная почта или пароль.');
+    }
+  }
+  sessionStorage.setItem(sessionKey, email);
+}
+
+export function logout() {
+  sessionStorage.removeItem(sessionKey);
+}

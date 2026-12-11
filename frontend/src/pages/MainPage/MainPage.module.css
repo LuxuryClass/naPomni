@@ -68,6 +68,14 @@ body:has(.app[data-modal-open='true']) {
   gap: 12px;
 }
 
+.settingsHeader {
+  display: grid;
+  justify-items: start;
+  gap: 24px;
+  padding-top: 40px;
+}
+
+.settingsHeader h1,
 .headerTop h1,
 .editorHeader h1 {
   font-weight: 700;

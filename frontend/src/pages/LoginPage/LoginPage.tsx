@@ -1,27 +1,52 @@
+import { useState, type FormEvent } from 'react';
 import { Button, Input } from '@skbkontur/react-ui';
-import { useNavigate } from 'react-router-dom';
-import { ROUTES } from '../../routes';
+import { authenticate } from '../../api/auth';
 import s from './LoginPage.module.css';
 
 export function LoginPage() {
-  const navigate = useNavigate();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const register = mode === 'register';
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await authenticate(mode, email, password);
+      window.location.reload();
+    } catch (reason) {
+      setError(reason instanceof TypeError || reason instanceof DOMException ? 'Не удалось выполнить локальный вход в этом браузере.' :
+        reason instanceof Error ? reason.message : 'Не удалось войти.');
+      setBusy(false);
+    }
+  }
 
   return (
     <main className={s.page}>
-      <form className={s.form} noValidate onSubmit={event => {
-        event.preventDefault();
-        navigate(ROUTES.main);
-      }}>
-        <h1>Вход в НаПомни</h1>
+      <form className={s.form} onSubmit={submit}>
+        <h1>{register ? 'Регистрация в НаПомни' : 'Вход в НаПомни'}</h1>
+        <small>Деморежим. Аккаунт хранится в этом браузере. Используйте тестовый пароль.</small>
         <div className={s.field}>
           <label htmlFor="login-email">Электронная почта</label>
-          <Input size="large" id="login-email" type="email" width="100%" />
+          <Input size="large" id="login-email" type="email" autoComplete="username" required maxLength={254} width="100%" value={email} onValueChange={setEmail} />
         </div>
         <div className={s.field}>
-          <label htmlFor="login-password">Пароль</label>
-          <Input size="large" id="login-password" type="password" width="100%" />
+          <label htmlFor="login-password">{register ? 'Пароль (от 8 символов)' : 'Пароль'}</label>
+          <Input size="large" id="login-password" type="password" autoComplete={register ? 'new-password' : 'current-password'} required
+            minLength={register ? 8 : undefined} maxLength={100} width="100%" value={password} onValueChange={setPassword} />
         </div>
-        <Button size="large" type="submit" use="primary">Войти</Button>
+        {error && <p role="alert">{error}</p>}
+        <Button size="large" type="submit" use="primary" loading={busy}>{register ? 'Зарегистрироваться' : 'Войти'}</Button>
+        <Button size="large" type="button" use="text" disabled={busy} onClick={() => {
+          setMode(register ? 'login' : 'register');
+          setPassword('');
+          setError('');
+        }}>{register ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}</Button>
       </form>
     </main>
   );
