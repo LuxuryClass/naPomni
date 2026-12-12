@@ -1,5 +1,6 @@
 import { generatePath, Link, NavLink, useParams } from 'react-router-dom';
 import { ROUTES } from '../../../routes';
+import { IconJewelCrownRegular24 } from '@skbkontur/icons/IconJewelCrownRegular24';
 import { IconPeople3Regular32 } from '@skbkontur/icons/IconPeople3Regular32';
 import { IconPlusRegular16 } from '@skbkontur/icons/IconPlusRegular16';
 import { IconSettingsGearRegular32 } from '@skbkontur/icons/IconSettingsGearRegular32';
@@ -15,10 +16,11 @@ interface Props {
   onCreateTeam: () => void;
 }
 
-function TeamBadge({ team, size }: { team: Team; size: number }) {
+function TeamBadge({ team, size, isAdmin }: { team: Team; size: number; isAdmin: boolean }) {
   return (
     <span className={s.badge} style={{ background: team.color, width: size, height: size }}>
       {team.short}
+      {isAdmin && <IconJewelCrownRegular24 align="none" className={s.crown} />}
     </span>
   );
 }
@@ -49,6 +51,8 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onCreateTeam }: Pro
           <nav className={s.teams}>
             {teams.map(team => {
               const selected = team.id === teamId;
+              const isAdmin = team.adminEmail === user.email;
+              const teamLabel = isAdmin ? `${team.name}. Вы администратор команды` : team.name;
               const reminderCount = reminderCountsByTeam.get(team.id) ?? 0;
 
               return (
@@ -57,9 +61,9 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onCreateTeam }: Pro
                   to={selected ? ROUTES.main : generatePath(ROUTES.teamReminders, { teamId: team.id })}
                   aria-current={selected ? 'page' : undefined}
                   className={s.teamBtn}
-                  aria-label={selected ? `${team.name}. Показать все напоминания` : `${team.name}. Напоминаний: ${reminderCount}`}
+                  aria-label={selected ? `${teamLabel}. Показать все напоминания` : `${teamLabel}. Напоминаний: ${reminderCount}`}
                 >
-                  <TeamBadge team={team} size={41} />
+                  <TeamBadge team={team} size={41} isAdmin={isAdmin} />
                   <span className={s.teamName}>{team.name}</span>
                   <span className={s.teamCount} aria-hidden="true">
                     <span className={s.teamCountValue}>{reminderCount}</span>

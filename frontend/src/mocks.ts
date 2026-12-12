@@ -1,10 +1,12 @@
 // src/mocks.ts
 import type { ChannelTarget, Reminder, Team } from './types';
 
+export const DEMO_ADMIN = { email: 'aboba@kontur.skb', name: 'Абоба' };
+
 export const TEAMS: Team[] = [
-  { id: 'platform',   name: 'Платформа',   short: 'П',  color: 'var(--team-blue)' },
+  { id: 'platform',   name: 'Платформа',   short: 'П',  color: 'var(--team-blue)', adminEmail: DEMO_ADMIN.email },
   { id: 'accounting', name: 'Бухгалтерия', short: 'Б',  color: 'var(--team-purple)' },
-  { id: 'it',         name: 'ИТ',          short: 'И',  color: 'var(--team-green)' },
+  { id: 'it',         name: 'ИТ',          short: 'И',  color: 'var(--team-green)', adminEmail: DEMO_ADMIN.email },
   { id: 'marketing',  name: 'Маркетинг',   short: 'М',  color: 'var(--team-orange)' },
   { id: 'sales',      name: 'Продажи',     short: 'П',  color: 'var(--team-teal)' },
   { id: 'hr',         name: 'HR',          short: 'HR', color: 'var(--team-pink)' },

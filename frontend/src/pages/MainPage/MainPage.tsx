@@ -188,6 +188,9 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
               }}>Выйти из аккаунта</Button>
             )}
           </header>
+          {page === 'teamEditor' && activeTeam && (
+            <p>Ваша роль в команде: {activeTeam.adminEmail === user.email ? 'Администратор' : 'Сотрудник'}</p>
+          )}
         </main>
       ) : (
       <main className={s.content}>

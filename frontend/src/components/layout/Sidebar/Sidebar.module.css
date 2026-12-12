@@ -49,11 +49,13 @@
 .teamsScroll {
   flex: 1;
   min-height: 0;
+  margin-top: -12px;
   margin-bottom: 20px;
 }
 
 .teams {
   display: flex;
+  padding-top: 12px;
   flex-direction: column;
   gap: 5px;
   margin-left: 13px;
@@ -116,7 +118,17 @@
   cursor: pointer;
 }
 
+.crown {
+  position: absolute;
+  top: -12px;
+  right: -10px;
+  color: #ffd200;
+  transform: rotate(35deg);
+  pointer-events: none;
+}
+
 .badge {
+  position: relative;
   font-size: 20px;
   display: grid;
   place-items: center;

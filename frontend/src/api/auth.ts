@@ -1,4 +1,5 @@
 import type { UserProfile } from '../types';
+import { DEMO_ADMIN, TEAMS } from '../mocks';
 
 const sessionKey = 'napomni.demo.session';
 const accountKey = (email: string) => 'napomni.demo.account.' + email;
@@ -24,7 +25,12 @@ export function currentUser(): UserProfile | null {
   const stored = localStorage.getItem(accountKey(email));
   if (!stored) return null;
   const account: DemoAccount = JSON.parse(stored);
-  return { id: account.id, email, name: email.split('@')[0] };
+  return {
+    id: account.id,
+    email,
+    name: email === DEMO_ADMIN.email ? DEMO_ADMIN.name : email.split('@')[0],
+    role: TEAMS.some(team => team.adminEmail === email) ? 'admin' : 'employee',
+  };
 }
 
 export async function authenticate(mode: 'login' | 'register', inputEmail: string, password: string) {
