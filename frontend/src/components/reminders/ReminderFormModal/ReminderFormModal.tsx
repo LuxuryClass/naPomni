@@ -1,3 +1,4 @@
+import { IconTimeClockRegular16 } from '@skbkontur/icons/IconTimeClockRegular16';
 // src/components/reminders/ReminderFormModal.tsx
 import { useEffect, useMemo, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
@@ -157,9 +158,10 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
           <fieldset className={s.group}>
             <legend>Когда</legend>
             <div className={s.schedule}>
-            <label className={s.field}>
-              <span className={s.label}>Время *</span>
+            <div className={s.field}>
               <Input size="medium"
+                aria-label="Время"
+                rightIcon={<IconTimeClockRegular16 />}
                 value={time}
                 onValueChange={setTime}
                 onFocus={() => setTimeTouched(false)}
@@ -169,17 +171,14 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
                 width="100%"
                 error={timeError}
               />
-              {timeError
-                ? <span className={s.error}>Введите время от 00:00 до 23:59</span>
-                : <span className={s.hint}>По местному времени</span>}
-            </label>
-            <label className={s.field}>
-              <span className={s.label}>Дата *</span>
-              <DatePicker size="medium" value={date} onValueChange={setDate} width="100%" error={errors.date} />
+              {timeError && <span className={s.error}>Введите время от 00:00 до 23:59</span>}
+            </div>
+            <div className={s.field}>
+              <DatePicker aria-label="Дата" size="medium" value={date} onValueChange={setDate} width="100%" error={errors.date} />
               {errors.dateText && (
                 <span className={s.error}>{errors.dateText}</span>
               )}
-            </label>
+            </div>
             </div>
           </fieldset>
           <fieldset className={s.group}>
@@ -263,13 +262,11 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
               )}
           </div>
         </div>
-      </Modal.Body>
-      <Modal.Footer>
         <div className="reminder-actions">
           <Button size="medium" className="reminder-primary" use="accent" loading={saving} disabled={Boolean(teamId) && (channelsLoading || Boolean(channelsError))} onClick={submit}>Сохранить</Button>
           <Button size="medium" onClick={requestClose}>Отменить</Button>
         </div>
-      </Modal.Footer>
+      </Modal.Body>
     </Modal>
   );
 }
