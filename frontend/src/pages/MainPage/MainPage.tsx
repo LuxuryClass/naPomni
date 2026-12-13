@@ -20,6 +20,28 @@ import type { Reminder, ReminderDraft, UserProfile } from '../../types';
 import { getGroup, type ReminderGroup } from '../../utils/date';
 import s from './MainPage.module.css';
 
+async function animateRemoval(id: string) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const cards = document.querySelectorAll<HTMLElement>(`[data-reminder-id="${CSS.escape(id)}"]`);
+  await Promise.allSettled(Array.from(cards, async card => {
+    const list = card.parentElement!;
+    // Убираем вместе с последней карточкой и заголовок пустой группы.
+    const target = list.classList.contains(s.groupItems) && list.childElementCount === 1
+      ? list.parentElement!
+      : card;
+    target.inert = true;
+    const parent = target.parentElement!;
+    const gap = parseFloat(getComputedStyle(parent).rowGap) || 0;
+    const height = target.getBoundingClientRect().height;
+    await target.animate([
+      { opacity: 1, height: `${height}px`, overflow: 'hidden' },
+      { opacity: 0.6, height: `${height}px`, overflow: 'hidden', offset: 0.4 },
+      { opacity: 0, height: '0px', paddingBlock: '0px', overflow: 'hidden', marginBottom: `-${gap}px` },
+    ], { duration: 500, easing: 'ease-in-out', fill: 'forwards' }).finished;
+  }));
+}
+
 const GROUPS = [
   { key: 'today', title: 'Сегодня' },
   { key: 'week', title: 'Эта неделя' },
@@ -300,7 +322,10 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
           onEdit={openEdit}
           onComplete={handleComplete}
           onDelete={async id => {
-            await remove(id);
+            await remove(id, () => {
+              setViewedId(null);
+              return animateRemoval(id);
+            });
             show('Напоминание удалено');
           }}
         />

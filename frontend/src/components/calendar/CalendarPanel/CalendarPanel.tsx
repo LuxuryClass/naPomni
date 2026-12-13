@@ -118,7 +118,7 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
                 {selectedItems.map(reminder => {
                   const team = teamsById.get(reminder.teamId);
                   return (
-                    <li className={s.reminder} key={reminder.id}>
+                    <li className={s.reminder} key={reminder.id} data-reminder-id={reminder.id}>
                       <button
                         type="button"
                         className={s.reminderTitle}

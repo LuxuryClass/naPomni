@@ -15,7 +15,7 @@ interface Props {
 
 export function ReminderCard({ reminder, team, index, onOpen, onComplete }: Props) {
   return (
-    <article className={s.card} style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
+    <article data-reminder-id={reminder.id} className={s.card} style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
       <button type="button" className={s.main} aria-haspopup="dialog" onClick={() => onOpen(reminder)}>
         <ReminderDate reminder={reminder} size="small" />
         <span className={s.body}>

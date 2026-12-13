@@ -39,7 +39,6 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
       setDeleteError(false);
       try {
         await onDelete(reminder.id);
-        onClose();
       } catch {
         setDeleteError(true);
       } finally {

@@ -31,9 +31,13 @@ export function useReminders() {
     setItems(prev => prev.map(x => (x.id === id ? r : x)));
   }, []);
 
-  const remove = useCallback(async (id: string) => {
+  const remove = useCallback(async (id: string, onRemoved?: () => Promise<void>) => {
     await api.deleteReminder(id);
-    setItems(prev => prev.filter(x => x.id !== id));
+    try {
+      await onRemoved?.();
+    } finally {
+      setItems(prev => prev.filter(x => x.id !== id));
+    }
   }, []);
 
   return { items, loading, error, reload, create, update, remove };

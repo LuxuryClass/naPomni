@@ -11,6 +11,12 @@
   text-transform: uppercase;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .date {
+    transition: background-color 200ms ease-out;
+  }
+}
+
 .date[data-status='completed'] {
   background: var(--completed-date-bg);
 }

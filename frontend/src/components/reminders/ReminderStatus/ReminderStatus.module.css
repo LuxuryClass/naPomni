@@ -62,6 +62,12 @@
   outline-offset: 2px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .status {
+    transition: background-color 200ms ease-out, border-color 200ms ease-out, color 200ms ease-out;
+  }
+}
+
 .pending {
   border-color: var(--border);
   background: var(--surface);
