@@ -1,11 +1,24 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollContainer, Select } from '@skbkontur/react-ui';
+import { Calendar, ScrollContainer, ThemeContext, ThemeFactory } from '@skbkontur/react-ui';
 import type { Reminder, Team } from '../../../types';
-import { dayKey, formatDayTitle, formatTime } from '../../../utils/date';
+import { dayKey, formatDayTitle, formatTime, parsePickerDate, toPickerValue } from '../../../utils/date';
 import { getReminderStatus } from '../../../utils/reminderStatus';
 import { ReminderStatus } from '../../reminders/ReminderStatus/ReminderStatus';
 import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
 import s from './CalendarPanel.module.css';
+
+const calendarTheme = ThemeFactory.create({
+  // 7 колонок по 60 px и два боковых отступа по 2,5 px.
+  calendarCellWidth: '60px',
+  calendarPaddingX: '2.5px',
+  calendarCellHeight: '48px',
+  calendarCellLineHeight: '48px',
+  calendarGridRowSpacing: '0px',
+  calendarCellFontSize: '24px',
+  dateSelectFontSize: '24px',
+  calendarWrapperHeight: '350px',
+  calendarCellTodayBorder: 'none',
+});
 
 interface Props {
   reminders: Reminder[];
@@ -13,12 +26,6 @@ interface Props {
   onOpenReminder: (reminder: Reminder) => void;
   onCompleteReminder: (id: string) => Promise<void>;
 }
-
-const MONTHS: [number, string][] = [
-  [0, 'Январь'], [1, 'Февраль'], [2, 'Март'], [3, 'Апрель'],
-  [4, 'Май'], [5, 'Июнь'], [6, 'Июль'], [7, 'Август'],
-  [8, 'Сентябрь'], [9, 'Октябрь'], [10, 'Ноябрь'], [11, 'Декабрь'],
-];
 
 const DAY_HEADING = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
 const WEEKDAY = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });
@@ -30,14 +37,10 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const selectedButton = useRef<HTMLButtonElement>(null);
   const focusSelectedDay = useRef(false);
-  const now = new Date();
-  const currentYear = now.getFullYear();
+  const currentYear = new Date().getFullYear();
   const firstYear = currentYear - 5;
   const lastYear = currentYear + 5;
-  const year = selectedDate.getFullYear();
-  const month = selectedDate.getMonth();
   const selectedKey = dayKey(selectedDate);
-  const todayKey = dayKey(now);
 
   useEffect(() => {
     if (focusSelectedDay.current) {
@@ -60,20 +63,11 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
 
   const selectedItems = byDay.get(selectedKey) ?? [];
   const teamsById = new Map(teams.map(team => [team.id, team]));
-  const yearItems = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => firstYear + index);
-  const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-  const changeMonth = (nextYear: number, nextMonth: number) => {
-    const lastDay = new Date(nextYear, nextMonth + 1, 0).getDate();
-    setSelectedDate(new Date(nextYear, nextMonth, Math.min(selectedDate.getDate(), lastDay)));
-  };
-
   const handleDayKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const offset = DAY_OFFSETS.get(event.key);
     if (offset === undefined) return;
     event.preventDefault();
-    const next = new Date(year, month, selectedDate.getDate() + offset);
+    const next = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() + offset);
     if (next.getFullYear() < firstYear || next.getFullYear() > lastYear) return;
 
     focusSelectedDay.current = true;
@@ -82,55 +76,35 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
 
   return (
     <aside className={s.calendar} aria-label="Календарь напоминаний">
-      <div className={s.header}>
-        <Select<number>
-          aria-label="Месяц"
-          use="text"
-          items={MONTHS}
-          value={month}
-          renderValue={value => <span className={s.periodLabel}>{MONTHS[value][1]}</span>}
-          onValueChange={value => changeMonth(year, value)}
-        />
-        <Select<number>
-          aria-label="Год"
-          use="text"
-          items={yearItems}
-          value={year}
-          renderValue={value => <span className={s.periodLabel}>{value}</span>}
-          onValueChange={value => changeMonth(value, month)}
-        />
-      </div>
+      <ThemeContext.Provider value={calendarTheme}>
+        <Calendar
+          value={toPickerValue(selectedDate)}
+          minDate={`01.01.${firstYear}`}
+          maxDate={`31.12.${lastYear}`}
+          onValueChange={value => setSelectedDate(parsePickerDate(value))}
+          renderDay={props => {
+            const date = parsePickerDate(props.date);
+            const items = byDay.get(dayKey(date)) ?? [];
+            const overdue = items.some(item => getReminderStatus(item) === 'overdue');
 
-      <div className={s.days} role="group" aria-label="Дни текущего месяца">
-        {Array.from({ length: daysInMonth }, (_, index) => {
-          const day = index + 1;
-          const date = new Date(year, month, day);
-          const key = dayKey(date);
-          const items = byDay.get(key) ?? [];
-          const selected = key === selectedKey;
-          const overdue = items.some(reminder => getReminderStatus(reminder, now.getTime()) === 'overdue');
-
-          return (
-            <button
-              key={key}
-              ref={selected ? selectedButton : undefined}
-              type="button"
-              className={s.day}
-              style={day === 1 ? { gridColumnStart: firstWeekday + 1 } : undefined}
-              data-weekend={date.getDay() === 0 || date.getDay() === 6}
-              aria-pressed={selected}
-              aria-current={key === todayKey ? 'date' : undefined}
-              aria-label={items.length ? `${formatDayTitle(date)}. Напоминаний: ${items.length}` : formatDayTitle(date)}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => setSelectedDate(date)}
-              onKeyDown={handleDayKeyDown}
-            >
-              {day}
-              {items.length > 0 && <span className={s.dot} data-overdue={overdue} aria-hidden="true" />}
-            </button>
-          );
-        })}
-      </div>
+            return (
+              <Calendar.Day
+                {...props}
+                ref={props.isSelected ? selectedButton : undefined}
+                className={s.day}
+                tabIndex={props.isSelected ? 0 : -1}
+                aria-pressed={props.isSelected}
+                aria-current={props.isToday ? 'date' : undefined}
+                aria-label={items.length ? `${formatDayTitle(date)}. Напоминаний: ${items.length}` : formatDayTitle(date)}
+                onKeyDown={handleDayKeyDown}
+              >
+                {date.getDate()}
+                {items.length > 0 && <span className={s.dot} data-overdue={overdue} aria-hidden="true" />}
+              </Calendar.Day>
+            );
+          }}
+        />
+      </ThemeContext.Provider>
 
       <section className={s.dayPanel}>
         <h2 className={s.dayTitle}>Задачи на {DAY_HEADING.format(selectedDate)}</h2>

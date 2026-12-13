@@ -88,9 +88,19 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
         <dl className={s.details}>
           <dt>Когда</dt><dd>{formatFull(reminder.date)}</dd>
           <dt>Повтор</dt><dd>{formatRepeat(reminder)}</dd>
-          <dt>Следующая дата</dt><dd>{reminder.nextDate ? formatFull(reminder.nextDate) : '—'}</dd>
+          {Boolean(reminder.repeatEvery && reminder.repeatUnit) && (
+            <>
+              <dt>Следующая дата</dt>
+              <dd>{reminder.nextDate ? formatFull(reminder.nextDate) : '—'}</dd>
+            </>
+          )}
           <dt>Чаты доставки</dt><dd>{loading ? 'Загрузка…' : error ?? (chats.map(chat => chat.title).join(', ') || 'Чаты не указаны')}</dd>
-          <dt>Последний раз</dt><dd>{reminder.lastSentAt ? formatFull(reminder.lastSentAt) : '—'}</dd>
+          {reminder.lastSentAt && (
+            <>
+              <dt>Последний раз</dt>
+              <dd>{formatFull(reminder.lastSentAt)}</dd>
+            </>
+          )}
           <dt>Автор</dt><dd>{reminder.authorName ?? '—'}</dd>
         </dl>
       </Modal.Body>

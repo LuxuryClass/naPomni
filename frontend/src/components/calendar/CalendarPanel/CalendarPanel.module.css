@@ -6,67 +6,25 @@
   flex-direction: column;
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--rail);
+.calendar > :first-child {
+  flex-shrink: 0;
 }
 
-.periodLabel {
-  color: var(--text);
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.days {
-  display: grid;
-  grid-template-columns: repeat(7, 46px);
-  justify-content: space-between;
-  row-gap: 16px;
-  padding: 14px 3px 0;
+.calendar [data-tid='MonthView__headerYear'] button,
+.calendar [data-tid='MonthView__headerMonth'] button {
+  /* Kontur UI задаёт кнопкам ширину 50 и 85 px для стандартного шрифта. */
+  min-width: max-content;
 }
 
 .day {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  aspect-ratio: 1;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text);
-  font-size: 24px;
-  font-weight: 400;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.day[data-weekend='true'] {
-  color: #ff4141;
-}
-
-.day[aria-current='date'],
-.day:hover {
-  background: var(--rail);
-}
-
-.day[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-color);
-}
-
-.day:focus-visible {
-  outline: 2px solid var(--accent-pressed);
-  outline-offset: 2px;
 }
 
 .dot {
   position: absolute;
-  bottom: 5px;
+  bottom: 1px;
+  left: 50%;
+  transform: translateX(-50%);
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -115,8 +73,6 @@
 }
 
 @media (max-height: 800px) {
-  .days { row-gap: 4px; }
-  .day { width: 36px; justify-self: center; }
   .dayPanel { margin-top: 16px; }
   .dayTitle { margin-bottom: 12px; }
 }

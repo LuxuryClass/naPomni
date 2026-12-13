@@ -19,11 +19,6 @@
   background: var(--overdue-date-bg);
 }
 
-.date span {
-  font-size: 12px;
-  color: var(--muted);
-}
-
 .date.large {
   width: 93px;
 }
@@ -32,7 +27,7 @@
   width: 64px;
 }
 
-.date.small span {
+.date span {
   color: var(--text);
   font-size: 15px;
   font-weight: 400;
