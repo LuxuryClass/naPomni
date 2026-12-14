@@ -2,7 +2,6 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Reminders.Core;
 using Reminders.Core.Database;
@@ -25,10 +24,16 @@ public class TelegramBotStateRepositoryTests : IClassFixture<PostgresFixture>
     public async Task PassesReaderLockToSecondContextAndLoadsPersistedOffset()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var firstContext = fixture.CreateDbContext();
-        await using var secondContext = fixture.CreateDbContext();
-        var firstRepository = new TelegramBotStateRepository(firstContext);
-        var secondRepository = new TelegramBotStateRepository(secondContext);
+        using var configuration = new ConfigurationManager { ["databaseUrl"] = fixture.ConnectionString };
+        await using var provider = new ServiceCollection().AddCore(configuration).BuildServiceProvider();
+        await using var firstScope = provider.CreateAsyncScope();
+        await using var secondScope = provider.CreateAsyncScope();
+
+        var firstContext = firstScope.ServiceProvider.GetRequiredService<RemindersDbContext>();
+        var secondContext = secondScope.ServiceProvider.GetRequiredService<RemindersDbContext>();
+        var firstRepository = firstScope.ServiceProvider.GetRequiredService<ITelegramBotStateRepository>();
+        var secondRepository = secondScope.ServiceProvider.GetRequiredService<ITelegramBotStateRepository>();
+        var firstUnitOfWork = firstScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         await using (var firstLease = await firstRepository.TryAcquireReaderAsync(cancellationToken))
         {
@@ -50,7 +55,7 @@ public class TelegramBotStateRepositoryTests : IClassFixture<PostgresFixture>
             Assert.Equal(EntityState.Added, firstContext.Entry(state).State);
 
             state.UpdatesOffset = SavedOffset;
-            await new UnitOfWork(firstContext).SaveChangesAsync(cancellationToken);
+            await firstUnitOfWork.SaveChangesAsync(cancellationToken);
 
             Assert.Equal(ConnectionState.Open, firstContext.Database.GetDbConnection().State);
         }
@@ -79,14 +84,16 @@ public class TelegramBotStateRepositoryTests : IClassFixture<PostgresFixture>
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var configuration = new ConfigurationManager { ["databaseUrl"] = fixture.ConnectionString };
-        var services = new ServiceCollection().AddCore(configuration);
-        services.TryAddScoped<ITelegramBotStateRepository, TelegramBotStateRepository>();
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = new ServiceCollection().AddCore(configuration).BuildServiceProvider();
         await using var firstScope = provider.CreateAsyncScope();
         await using var secondScope = provider.CreateAsyncScope();
+
+        var firstContext = firstScope.ServiceProvider.GetRequiredService<RemindersDbContext>();
+        var secondContext = secondScope.ServiceProvider.GetRequiredService<RemindersDbContext>();
         var firstRepository = firstScope.ServiceProvider.GetRequiredService<ITelegramBotStateRepository>();
         var secondRepository = secondScope.ServiceProvider.GetRequiredService<ITelegramBotStateRepository>();
         var firstUnitOfWork = firstScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var secondUnitOfWork = secondScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         await using var firstLease = await firstRepository.TryAcquireReaderAsync(cancellationToken);
         Assert.NotNull(firstLease);
@@ -94,8 +101,6 @@ public class TelegramBotStateRepositoryTests : IClassFixture<PostgresFixture>
         firstState.UpdatesOffset = initialOffset;
         await firstUnitOfWork.SaveChangesAsync(cancellationToken);
 
-        var firstContext = firstScope.ServiceProvider.GetRequiredService<RemindersDbContext>();
-        var secondContext = secondScope.ServiceProvider.GetRequiredService<RemindersDbContext>();
         var firstConnection = (NpgsqlConnection)firstContext.Database.GetDbConnection();
         var terminated = await secondContext.Database
             .SqlQuery<bool>($"SELECT pg_terminate_backend({firstConnection.ProcessID}, 5000) AS \"Value\"")
@@ -115,15 +120,16 @@ public class TelegramBotStateRepositoryTests : IClassFixture<PostgresFixture>
         var secondState = await secondRepository.GetOrCreateAsync(cancellationToken);
         Assert.Equal(initialOffset, secondState.UpdatesOffset);
         secondState.UpdatesOffset = newOffset;
-        await secondScope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken);
+        await secondUnitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Токен теста остается активным чтобы отмена LockLostToken не скрыла устаревшую запись
+        // Используем токен теста, чтобы отмена LockLostToken не скрыла повторное открытие соединения.
         firstState.UpdatesOffset = staleOffset;
-        var saveError = await Record.ExceptionAsync(() => firstUnitOfWork.SaveChangesAsync(cancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => firstUnitOfWork.SaveChangesAsync(cancellationToken));
 
-        await using var verificationContext = fixture.CreateDbContext();
+        await using var verificationScope = provider.CreateAsyncScope();
+        var verificationContext = verificationScope.ServiceProvider.GetRequiredService<RemindersDbContext>();
         var persistedState = await verificationContext.TelegramBotStates.SingleAsync(cancellationToken);
         Assert.Equal(newOffset, persistedState.UpdatesOffset);
-        Assert.NotNull(saveError);
     }
 }

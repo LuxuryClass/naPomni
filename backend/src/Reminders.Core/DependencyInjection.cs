@@ -23,15 +23,7 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = PostgresConnectionString.FromConfiguration(configuration);
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                "Не задана строка подключения к PostgreSQL: databaseUrl.");
-        }
-
-        services.AddDbContext<RemindersDbContext>(options =>
-            options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
+        services.AddContext(configuration);
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddScoped<IUserRepository, UserRepository>();
@@ -39,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IDeliveryRepository, DeliveryRepository>();
         services.AddScoped<IReminderRepository, ReminderRepository>();
         services.AddScoped<IChannelRepository, ChannelRepository>();
+        services.AddScoped<ITelegramBotStateRepository, TelegramBotStateRepository>();
         services.AddScoped<UnitOfWork>();
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<UnitOfWork>());
         services.AddScoped<ITransactionalUnitOfWork>(provider => provider.GetRequiredService<UnitOfWork>());
@@ -58,6 +51,30 @@ public static class DependencyInjection
         services.AddTelegram(configuration);
 
         return services;
+    }
+
+    private static void AddContext(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var connectionString = PostgresConnectionString.FromConfiguration(configuration);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "Не задана строка подключения к PostgreSQL: databaseUrl.");
+        }
+
+        services.AddSingleton<PostgresSessionConnectionInterceptor>();
+        services.AddDbContext<RemindersDbContext>((provider, options) =>
+        {
+            var interceptor = provider.GetRequiredService<PostgresSessionConnectionInterceptor>();
+
+            options.UseNpgsql(connectionString)
+                .UseSnakeCaseNamingConvention()
+                .AddInterceptors(interceptor);
+        });
+
+        services.AddScoped<PostgresSessionLock>();
     }
 
     private static void AddTelegram(
