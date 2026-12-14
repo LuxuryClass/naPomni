@@ -67,6 +67,40 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
   const [view, setView] = useState<ReminderView>('active');
   const [form, setForm] = useState<{ initial: Reminder | null; editing: boolean } | null>(null);
   const [viewedId, setViewedId] = useState<string | null>(null);
+  const [savedCard, setSavedCard] = useState<{ id: string; created: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!savedCard || form) return;
+    setSavedCard(null);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const cards = document.querySelectorAll<HTMLElement>(`[data-reminder-id="${CSS.escape(savedCard.id)}"]`);
+    if (savedCard.created) {
+      cards[0]?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+
+    cards.forEach(card => {
+      card.getAnimations().forEach(animation => {
+        if (animation instanceof CSSAnimation) animation.finish();
+      });
+      if (savedCard.created) {
+        card.animate([
+          { opacity: 0, transform: 'translateY(12px)' },
+          { opacity: 1, transform: 'none' },
+        ], { delay: 180, duration: 480, easing: 'ease-out', fill: 'backwards' });
+        return;
+      }
+
+      const base = getComputedStyle(card).backgroundColor;
+      const highlight = '#e5f2ff';
+      card.animate([
+        { backgroundColor: base, easing: 'ease-in-out' },
+        { backgroundColor: highlight, offset: 0.24 },
+        { backgroundColor: highlight, offset: 0.4, easing: 'ease-in-out' },
+        { backgroundColor: base },
+      ], { delay: 180, duration: 1400 });
+    });
+  }, [savedCard, form]);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [today, setToday] = useState(() => new Date());
 
@@ -143,9 +177,11 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
     try {
       if (editing) {
         await update(editing.id, draft);
+        setSavedCard({ id: editing.id, created: false });
         show('Напоминание обновлено');
       } else {
-        await create(draft);
+        const created = await create(draft);
+        setSavedCard({ id: created.id, created: true });
         show('Напоминание добавлено');
       }
     } catch (e) {

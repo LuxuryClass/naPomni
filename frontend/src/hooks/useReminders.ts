@@ -24,6 +24,7 @@ export function useReminders() {
   const create = useCallback(async (draft: ReminderDraft) => {
     const r = await api.createReminder(draft);
     setItems(prev => [r, ...prev]);
+    return r;
   }, []);
 
   const update = useCallback(async (id: string, patch: Partial<Reminder>) => {

@@ -20,6 +20,12 @@
   transition: box-shadow 0.15s ease;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}
+
 .card:hover {
   box-shadow: var(--shadow-card);
 }
