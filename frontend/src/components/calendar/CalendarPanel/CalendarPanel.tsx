@@ -106,14 +106,14 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
         />
       </ThemeContext.Provider>
 
-      <section className={s.dayPanel}>
+      <section key={selectedKey} className={s.dayPanel}>
         <h2 className={s.dayTitle}>Задачи на {DAY_HEADING.format(selectedDate)}</h2>
 
         {selectedItems.length === 0 ? (
           <p className={s.empty}>В этот день напоминаний нет.</p>
         ) : (
           <div className={s.dayScroll}>
-            <ScrollContainer key={selectedKey} showScrollBar="never">
+            <ScrollContainer showScrollBar="never">
               <ul className={s.list}>
                 {selectedItems.map(reminder => {
                   const team = teamsById.get(reminder.teamId);

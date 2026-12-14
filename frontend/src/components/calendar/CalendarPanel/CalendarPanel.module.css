@@ -16,8 +16,39 @@
   min-width: max-content;
 }
 
-.day {
+.calendar .day {
   position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-inline: auto;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.calendar .day::before {
+  left: -7px;
+  width: calc(100% + 14px);
+}
+
+@keyframes showTasks {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dayPanel {
+    animation: showTasks 250ms ease-out;
+  }
+
+  .calendar .day {
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar .day { transition: none; }
 }
 
 .dot {
