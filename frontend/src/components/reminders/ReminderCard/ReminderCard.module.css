@@ -1,29 +1,11 @@
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 .card {
   display: flex;
   align-items: center;
   background: var(--surface);
   border-radius: 8px;
   box-shadow: 0 0 3px 1px rgb(0 0 0 / 16%);
-  animation: rise 0.3s ease both;
+  animation: var(--rise-animation);
   transition: box-shadow 0.15s ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    animation: none;
-  }
 }
 
 .card:hover {

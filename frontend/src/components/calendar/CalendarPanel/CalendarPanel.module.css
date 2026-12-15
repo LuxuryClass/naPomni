@@ -32,14 +32,12 @@
   width: calc(100% + 14px);
 }
 
-@keyframes showTasks {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .dayPanel {
-    animation: showTasks 250ms ease-out;
+    --rise-distance: 5px;
+    animation: var(--rise-animation);
+    animation-duration: 250ms;
+    animation-timing-function: ease-out;
   }
 
   .calendar .day {

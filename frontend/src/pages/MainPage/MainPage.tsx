@@ -13,34 +13,13 @@ import { CalendarPanel } from '../../components/calendar/CalendarPanel/CalendarP
 import { Sidebar } from '../../components/layout/Sidebar/Sidebar';
 import { ReminderCard } from '../../components/reminders/ReminderCard/ReminderCard';
 import { ReminderDetailsModal } from '../../components/reminders/ReminderDetailsModal/ReminderDetailsModal';
+import { useReminderAnimations } from '../../hooks/useReminderAnimations';
 import { useReminders } from '../../hooks/useReminders';
 import { TEAMS } from '../../mocks';
 import { logout } from '../../api/auth';
 import type { Reminder, ReminderDraft, UserProfile } from '../../types';
 import { getGroup, type ReminderGroup } from '../../utils/date';
 import s from './MainPage.module.css';
-
-async function animateRemoval(id: string) {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-  const cards = document.querySelectorAll<HTMLElement>(`[data-reminder-id="${CSS.escape(id)}"]`);
-  await Promise.allSettled(Array.from(cards, async card => {
-    const list = card.parentElement!;
-    // Убираем вместе с последней карточкой и заголовок пустой группы.
-    const target = list.classList.contains(s.groupItems) && list.childElementCount === 1
-      ? list.parentElement!
-      : card;
-    target.inert = true;
-    const parent = target.parentElement!;
-    const gap = parseFloat(getComputedStyle(parent).rowGap) || 0;
-    const height = target.getBoundingClientRect().height;
-    await target.animate([
-      { opacity: 1, height: `${height}px`, overflow: 'hidden' },
-      { opacity: 0.6, height: `${height}px`, overflow: 'hidden', offset: 0.4 },
-      { opacity: 0, height: '0px', paddingBlock: '0px', overflow: 'hidden', marginBottom: `-${gap}px` },
-    ], { duration: 500, easing: 'ease-in-out', fill: 'forwards' }).finished;
-  }));
-}
 
 const GROUPS = [
   { key: 'today', title: 'Сегодня' },
@@ -67,40 +46,7 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
   const [view, setView] = useState<ReminderView>('active');
   const [form, setForm] = useState<{ initial: Reminder | null; editing: boolean } | null>(null);
   const [viewedId, setViewedId] = useState<string | null>(null);
-  const [savedCard, setSavedCard] = useState<{ id: string; created: boolean } | null>(null);
-
-  useEffect(() => {
-    if (!savedCard || form) return;
-    setSavedCard(null);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    const cards = document.querySelectorAll<HTMLElement>(`[data-reminder-id="${CSS.escape(savedCard.id)}"]`);
-    if (savedCard.created) {
-      cards[0]?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-    }
-
-    cards.forEach(card => {
-      card.getAnimations().forEach(animation => {
-        if (animation instanceof CSSAnimation) animation.finish();
-      });
-      if (savedCard.created) {
-        card.animate([
-          { opacity: 0, transform: 'translateY(12px)' },
-          { opacity: 1, transform: 'none' },
-        ], { delay: 180, duration: 480, easing: 'ease-out', fill: 'backwards' });
-        return;
-      }
-
-      const base = getComputedStyle(card).backgroundColor;
-      const highlight = '#e5f2ff';
-      card.animate([
-        { backgroundColor: base, easing: 'ease-in-out' },
-        { backgroundColor: highlight, offset: 0.24 },
-        { backgroundColor: highlight, offset: 0.4, easing: 'ease-in-out' },
-        { backgroundColor: base },
-      ], { delay: 180, duration: 1400 });
-    });
-  }, [savedCard, form]);
+  const { columnsRef, animateSave, animateRemoval } = useReminderAnimations(Boolean(form));
   const [toast, setToast] = useState<ToastState | null>(null);
   const [today, setToday] = useState(() => new Date());
 
@@ -177,11 +123,11 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
     try {
       if (editing) {
         await update(editing.id, draft);
-        setSavedCard({ id: editing.id, created: false });
+        animateSave(editing.id, 'edit');
         show('Напоминание обновлено');
       } else {
         const created = await create(draft);
-        setSavedCard({ id: created.id, created: true });
+        animateSave(created.id, 'create');
         show('Напоминание добавлено');
       }
     } catch (e) {
@@ -280,7 +226,7 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
             <Button onClick={reload}>Повторить</Button>
           </div>
         ) : (
-          <div className={s.columns}>
+          <div ref={columnsRef} className={s.columns}>
             <section className={s.list}>
               <Tabs<ReminderView> value={view} onValueChange={setView} indicatorClassName={s.viewIndicator}>
                 <Tabs.Tab className={s.viewTab} id="active" style={{ paddingBlock: 0, marginRight: 20 }}>Активные</Tabs.Tab>
@@ -301,7 +247,7 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
                 </div>
               ) : view === 'archive' ? (
                 archiveMonths.map(month => (
-                  <section key={month.key}>
+                  <section data-reminder-group key={month.key}>
                     <h2 className={s.groupTitle}>{month.title}</h2>
                     <div className={s.groupItems}>{renderCards(month.reminders)}</div>
                   </section>
@@ -309,7 +255,7 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
               ) : (
                 GROUPS.map(({ key, title }) =>
                   grouped[key].length > 0 && (
-                    <section className={key === 'today' ? s.todayGroup : undefined} key={key}>
+                    <section data-reminder-group className={key === 'today' ? s.todayGroup : undefined} key={key}>
                       <h2
                         className={s.groupTitle}
                         style={key !== 'today' ? { margin: '0 0 20px 10px' } : undefined}
