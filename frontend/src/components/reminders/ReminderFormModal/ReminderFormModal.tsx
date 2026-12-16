@@ -2,7 +2,8 @@ import { IconTimeClockRegular16 } from '@skbkontur/icons/IconTimeClockRegular16'
 // src/components/reminders/ReminderFormModal.tsx
 import { useEffect, useMemo, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
-import { Button, Checkbox, DatePicker, Input, Modal, Select, Textarea, Token, TokenInput, TokenInputType } from '@skbkontur/react-ui';
+import { Button, Checkbox, DatePicker, Input, Modal, Select, Textarea, ThemeContext, Token, TokenInput, TokenInputType } from '@skbkontur/react-ui';
+import { calendarTheme } from '../../../styles/calendarTheme';
 import type { ChannelTarget, Reminder, ReminderDraft, RepeatUnit, Team } from '../../../types';
 import { formatTime, fromPickerValue, toPickerValue } from '../../../utils/date';
 import { useChannels } from '../../../hooks/useChannels';
@@ -174,7 +175,9 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
               {timeError && <span className={s.error}>Введите время от 00:00 до 23:59</span>}
             </div>
             <div className={s.field}>
-              <DatePicker aria-label="Дата" size="medium" value={date} onValueChange={setDate} width="100%" error={errors.date} />
+              <ThemeContext.Provider value={calendarTheme}>
+                <DatePicker aria-label="Дата" size="medium" value={date} onValueChange={setDate} width="100%" error={errors.date} />
+              </ThemeContext.Provider>
               {errors.dateText && (
                 <span className={s.error}>{errors.dateText}</span>
               )}

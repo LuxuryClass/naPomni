@@ -2,6 +2,8 @@
   width: 425px;
   min-width: 0;
   flex-shrink: 0;
+  min-height: 0;
+  overflow: clip;
   display: flex;
   flex-direction: column;
 }
@@ -12,7 +14,6 @@
 
 .calendar [data-tid='MonthView__headerYear'] button,
 .calendar [data-tid='MonthView__headerMonth'] button {
-  /* Kontur UI задаёт кнопкам ширину 50 и 85 px для стандартного шрифта. */
   min-width: max-content;
 }
 
@@ -20,16 +21,14 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
   margin-inline: auto;
   border-radius: 50%;
   line-height: 1;
 }
 
 .calendar .day::before {
-  left: -7px;
-  width: calc(100% + 14px);
+  left: calc(50% - 31px);
+  width: 62px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -73,11 +72,11 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  margin-top: 42px;
+  margin-top: 20px;
 }
 
 .dayTitle {
-  margin: 0 0 30px;
+  margin: 10px 0 16px;
   color: var(--accent);
   font-size: 20px;
   font-weight: 700;
@@ -98,12 +97,13 @@
 .dayScroll {
   flex: 1;
   min-height: 0;
-  margin: -4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 
 @media (max-height: 800px) {
   .dayPanel { margin-top: 16px; }
-  .dayTitle { margin-bottom: 12px; }
 }
 
 .reminder {
