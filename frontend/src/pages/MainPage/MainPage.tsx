@@ -1,6 +1,6 @@
 // src/pages/MainPage/MainPage.tsx
 import { useEffect, useMemo, useState } from 'react';
-import { generatePath, Link, useOutletContext, useParams } from 'react-router-dom';
+import { generatePath, Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { ReminderFormModal } from '../../components/reminders/ReminderFormModal/ReminderFormModal';
 import { ROUTES } from '../../routes';
 import { IconArrowCLeftRegular20 } from '@skbkontur/icons/IconArrowCLeftRegular20';
@@ -8,14 +8,15 @@ import { IconCalendarRegular32 } from '@skbkontur/icons/IconCalendarRegular32';
 import { IconPlusRegular16 } from '@skbkontur/icons/IconPlusRegular16';
 import { IconSearchLoupeRegular20 } from '@skbkontur/icons/IconSearchLoupeRegular20';
 import { IconFoldersRegular64 } from "@skbkontur/icons/IconFoldersRegular64";
-import { Button, Input, Loader, Modal, Tabs, Toast } from '@skbkontur/react-ui';
+import { Button, Input, Loader, Tabs, Toast } from '@skbkontur/react-ui';
 import { CalendarPanel } from '../../components/calendar/CalendarPanel/CalendarPanel';
 import { Sidebar } from '../../components/layout/Sidebar/Sidebar';
 import { ReminderCard } from '../../components/reminders/ReminderCard/ReminderCard';
 import { ReminderDetailsModal } from '../../components/reminders/ReminderDetailsModal/ReminderDetailsModal';
 import { useReminderAnimations } from '../../hooks/useReminderAnimations';
 import { useReminders } from '../../hooks/useReminders';
-import { TEAMS } from '../../mocks';
+import { useTeams } from '../../hooks/useTeams';
+import { TeamCreateModal } from '../../components/teams/TeamCreateModal';
 import { logout } from '../../api/auth';
 import type { Reminder, ReminderDraft, UserProfile } from '../../types';
 import { getGroup, type ReminderGroup } from '../../utils/date';
@@ -40,7 +41,9 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
   const user = useOutletContext<UserProfile>();
   const { items, loading, error, reload, create, update, remove } = useReminders();
   const { teamId: activeTeamId } = useParams();
-  const activeTeam = TEAMS.find(team => team.id === activeTeamId);
+  const navigate = useNavigate();
+  const { teams, createTeam } = useTeams(user);
+  const activeTeam = teams.find(team => team.id === activeTeamId);
   const [query, setQuery] = useState('');
   const [creatingTeam, setCreatingTeam] = useState(false);
   const [view, setView] = useState<ReminderView>('active');
@@ -155,7 +158,7 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
       <ReminderCard
         key={reminder.id}
         reminder={reminder}
-        team={TEAMS.find(team => team.id === reminder.teamId)}
+        team={teams.find(team => team.id === reminder.teamId)}
         index={index}
         onOpen={openDetails}
         onComplete={handleComplete}
@@ -165,7 +168,7 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
   return (
     <div className={s.app} data-modal-open={Boolean(viewedReminder || form || creatingTeam)}>
       <Sidebar
-        teams={TEAMS}
+        teams={teams}
         onCreateTeam={() => setCreatingTeam(true)}
         reminderCountsByTeam={reminderCountsByTeam}
         user={user}
@@ -193,14 +196,14 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
             )}
           </header>
           {page === 'teamEditor' && activeTeam && (
-            <p>Ваша роль в команде: {activeTeam.adminEmail === user.email ? 'Администратор' : 'Сотрудник'}</p>
+            <p>Ваша роль в команде: {activeTeam.role === 'Admin' ? 'Администратор' : 'Сотрудник'}</p>
           )}
         </main>
       ) : (
       <main className={s.content}>
         <header className={s.header}>
           <div className={s.headerTop}>
-            <h1>{activeTeam?.name ?? 'Все напоминания'}</h1>
+            <h1 title={activeTeam?.name}>{activeTeam?.name ?? 'Все напоминания'}</h1>
             <div className={s.spacer} />
             <Button className="kontur-accent" size="medium" use="accent" icon={<IconPlusRegular16 />} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
           </div>
@@ -276,7 +279,7 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
 
             <CalendarPanel
               reminders={visible}
-              teams={TEAMS}
+              teams={teams}
               onOpenReminder={openDetails}
               onCompleteReminder={handleComplete}
             />
@@ -286,20 +289,24 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
       )}
 
       {creatingTeam && (
-        <Modal onClose={() => setCreatingTeam(false)} width="min(480px, 96vw)">
-          <Modal.Header>Создать команду</Modal.Header>
-          <Modal.Body>Здесь появится форма создания команды.</Modal.Body>
-          <Modal.Footer>
-            <Button onClick={() => setCreatingTeam(false)}>Закрыть</Button>
-          </Modal.Footer>
-        </Modal>
+        <TeamCreateModal
+          onClose={() => setCreatingTeam(false)}
+          onCreate={draft => {
+            const team = createTeam(draft);
+            setCreatingTeam(false);
+            setQuery('');
+            setView('active');
+            navigate(generatePath(ROUTES.teamReminders, { teamId: team.id }));
+            show('Команда создана');
+          }}
+        />
       )}
 
       {viewedReminder && (
         <ReminderDetailsModal
           key={viewedReminder.id}
           reminder={viewedReminder}
-          team={TEAMS.find(team => team.id === viewedReminder.teamId)}
+          team={teams.find(team => team.id === viewedReminder.teamId)}
           onClose={() => setViewedId(null)}
           onEdit={openEdit}
           onComplete={handleComplete}
@@ -315,7 +322,7 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
 
       {form && (
         <ReminderFormModal
-          teams={TEAMS}
+          teams={teams}
           initial={form.initial}
           editing={form.editing}
           defaultTeamId={activeTeamId}

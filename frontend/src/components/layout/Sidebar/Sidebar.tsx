@@ -7,6 +7,7 @@ import { IconSettingsGearRegular32 } from '@skbkontur/icons/IconSettingsGearRegu
 import { IconUiMenuDots3HRegular20 } from '@skbkontur/icons/IconUiMenuDots3HRegular20';
 import { ScrollContainer } from '@skbkontur/react-ui';
 import type { Team, UserProfile } from '../../../types';
+import { TeamIcon } from '../../teams/TeamIcon';
 import s from './Sidebar.module.css';
 
 interface Props {
@@ -19,7 +20,7 @@ interface Props {
 function TeamBadge({ team, size, isAdmin }: { team: Team; size: number; isAdmin: boolean }) {
   return (
     <span className={s.badge} style={{ background: team.color, width: size, height: size }}>
-      {team.short}
+      <TeamIcon icon={team.icon} short={team.short} />
       {isAdmin && <IconJewelCrownRegular24 align="none" className={s.crown} />}
     </span>
   );
@@ -51,7 +52,7 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onCreateTeam }: Pro
           <nav className={s.teams}>
             {teams.map(team => {
               const selected = team.id === teamId;
-              const isAdmin = team.adminEmail === user.email;
+              const isAdmin = team.role === 'Admin';
               const teamLabel = isAdmin ? `${team.name}. Вы администратор команды` : team.name;
               const reminderCount = reminderCountsByTeam.get(team.id) ?? 0;
 

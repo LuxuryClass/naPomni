@@ -1,5 +1,5 @@
 import type { UserProfile } from '../types';
-import { DEMO_ADMIN, TEAMS } from '../mocks';
+import { DEMO_ADMIN } from '../mocks';
 
 const sessionKey = 'napomni.demo.session';
 const accountKey = (email: string) => 'napomni.demo.account.' + email;
@@ -29,7 +29,6 @@ export function currentUser(): UserProfile | null {
     id: account.id,
     email,
     name: email === DEMO_ADMIN.email ? DEMO_ADMIN.name : email.split('@')[0],
-    role: TEAMS.some(team => team.adminEmail === email) ? 'admin' : 'employee',
   };
 }
 

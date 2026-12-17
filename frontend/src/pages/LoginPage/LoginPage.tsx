@@ -33,7 +33,7 @@ export function LoginPage() {
         <h1>{register ? 'Регистрация в НаПомни' : 'Вход в НаПомни'}</h1>
         <small>Деморежим. Аккаунт хранится в этом браузере. Используйте тестовый пароль.</small>
         <small>Чтобы посмотреть роль администратора команды, зарегистрируйтесь с почтой <b>{DEMO_ADMIN.email}</b>.
-          Если аккаунт уже создан, войдите с его паролем. Остальные пользователи — сотрудники.</small>
+          Если аккаунт уже создан, войдите с его паролем. В демокомандах остальные пользователи — сотрудники. В своей команде создатель становится администратором.</small>
         <div className={s.field}>
           <label htmlFor="login-email">Электронная почта</label>
           <Input size="large" id="login-email" type="email" autoComplete="username" required maxLength={254} width="100%" value={email} onValueChange={setEmail} />

@@ -68,6 +68,13 @@ body:has(.app[data-modal-open='true']) {
   gap: 12px;
 }
 
+.headerTop h1 {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .settingsHeader {
   display: grid;
   justify-items: start;

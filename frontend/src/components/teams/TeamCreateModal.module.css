@@ -1,0 +1,50 @@
+.body {
+  display: grid;
+  gap: 24px;
+}
+
+.label { margin-bottom: 10px; }
+.body p { color: var(--text-secondary); font-size: 14px; }
+.error { color: var(--urgent); margin-top: 6px; }
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.options button {
+  display: grid;
+  place-items: center;
+  border: none;
+  cursor: pointer;
+  color: var(--on-color);
+}
+
+.icon {
+  width: 41px;
+  height: 41px;
+  border-radius: 6px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.color {
+  width: 29px;
+  height: 29px;
+  margin-inline: 6px;
+  border-radius: 50%;
+}
+
+.options button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.options button:focus-visible { box-shadow: inset 0 0 0 2px black; }
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
