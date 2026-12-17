@@ -1,0 +1,65 @@
+.page {
+  width: min(100%, 900px);
+  padding-block: 40px;
+  overflow-wrap: anywhere;
+}
+
+.header, .summary, .actions, .role, .channel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.header a {
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+
+.header a:hover { background: var(--rail); }
+.header h1 { font-size: 32px; }
+.page h2 { font-size: 20px; }
+.page section { padding-block: 32px; border-bottom: 1px solid var(--border); }
+.summary h2 { flex: 1; font-size: 24px; }
+.badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-color);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.page ul { list-style: none; margin-top: 16px; }
+.member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px 32px;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+}
+
+.role { gap: 8px; justify-content: flex-end; }
+.page p, .count, .channel span:nth-child(2) { color: var(--text-secondary); font-size: 15px; }
+.count { margin-left: 8px; font-weight: 400; }
+.page p { margin-top: 16px; }
+.channel { min-height: 40px; flex-wrap: wrap; }
+.channel span:first-child { flex: 1; }
+.danger { color: var(--urgent); }
+.actions { flex-wrap: wrap; justify-content: space-between; }
+.page footer { padding-top: 28px; }
+.message { overflow-wrap: anywhere; }
+.message p { margin-block: 8px; }
+
+@media (max-width: 1000px) {
+  .member { grid-template-columns: 1fr auto; gap: 4px; padding-block: 10px; }
+  .role { grid-area: 2 / 1; justify-content: start; font-size: 14px; }
+  .summary { flex-wrap: wrap; }
+}

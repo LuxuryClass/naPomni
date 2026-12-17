@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { generatePath, Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { ReminderFormModal } from '../../components/reminders/ReminderFormModal/ReminderFormModal';
 import { ROUTES } from '../../routes';
-import { IconArrowCLeftRegular20 } from '@skbkontur/icons/IconArrowCLeftRegular20';
+import { TeamPage } from '../TeamPage/TeamPage';
 import { IconCalendarRegular32 } from '@skbkontur/icons/IconCalendarRegular32';
 import { IconPlusRegular16 } from '@skbkontur/icons/IconPlusRegular16';
 import { IconSearchLoupeRegular20 } from '@skbkontur/icons/IconSearchLoupeRegular20';
@@ -16,7 +16,7 @@ import { ReminderDetailsModal } from '../../components/reminders/ReminderDetails
 import { useReminderAnimations } from '../../hooks/useReminderAnimations';
 import { useReminders } from '../../hooks/useReminders';
 import { useTeams } from '../../hooks/useTeams';
-import { TeamCreateModal } from '../../components/teams/TeamCreateModal';
+import { TeamFormModal } from '../../components/teams/TeamFormModal';
 import { logout } from '../../api/auth';
 import type { Reminder, ReminderDraft, UserProfile } from '../../types';
 import { getGroup, type ReminderGroup } from '../../utils/date';
@@ -42,7 +42,7 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
   const { items, loading, error, reload, create, update, remove } = useReminders();
   const { teamId: activeTeamId } = useParams();
   const navigate = useNavigate();
-  const { teams, createTeam } = useTeams(user);
+  const { teams, createTeam, updateTeam } = useTeams(user);
   const activeTeam = teams.find(team => team.id === activeTeamId);
   const [query, setQuery] = useState('');
   const [creatingTeam, setCreatingTeam] = useState(false);
@@ -81,11 +81,12 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return items.filter(r =>
+    const teamIds = new Set(teams.map(team => team.id));
+    return items.filter(r => teamIds.has(r.teamId) &&
       (!activeTeamId || r.teamId === activeTeamId) &&
       (!q || r.title.toLowerCase().includes(q) || r.description.toLowerCase().includes(q)),
     );
-  }, [items, activeTeamId, query]);
+  }, [items, activeTeamId, query, teams]);
 
   const grouped = useMemo(() => {
     const groups: Record<ReminderGroup, Reminder[]> = { today: [], week: [], later: [], archive: [] };
@@ -174,30 +175,24 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
         user={user}
       />
 
-      {page !== 'reminders' ? (
+      {page === 'teamEditor' && activeTeam ? (
         <main className={s.content}>
-          <header className={page === 'settings' ? s.settingsHeader : s.editorHeader}>
-            {page === 'teamEditor' && activeTeam && (
-              <Link className={s.headerLink} to={generatePath(ROUTES.teamReminders, { teamId: activeTeam.id })}
-              aria-label={`К напоминаниям команды «${activeTeam.name}»`}>
-              <IconArrowCLeftRegular20 align="none" />
-              </Link>
-            )}
-            <h1>{page === 'settings' ? 'Настройки' : 'Информация о команде'}</h1>
-            {page === 'settings' && (
-              <Button size="large" onClick={async () => {
-                try {
-                  await logout();
-                  window.location.replace(ROUTES.login);
-                } catch {
-                  show('Не удалось выйти. Попробуйте ещё раз.');
-                }
-              }}>Выйти из аккаунта</Button>
-            )}
+          <TeamPage key={activeTeam.id} team={activeTeam} user={user}
+            onAction={action => updateTeam(activeTeam.id, action)} />
+        </main>
+      ) : page === 'settings' ? (
+        <main className={s.content}>
+          <header className={s.settingsHeader}>
+            <h1>Настройки</h1>
+            <Button size="large" onClick={async () => {
+              try {
+                await logout();
+                window.location.replace(ROUTES.login);
+              } catch {
+                show('Не удалось выйти. Попробуйте ещё раз.');
+              }
+            }}>Выйти из аккаунта</Button>
           </header>
-          {page === 'teamEditor' && activeTeam && (
-            <p>Ваша роль в команде: {activeTeam.role === 'Admin' ? 'Администратор' : 'Сотрудник'}</p>
-          )}
         </main>
       ) : (
       <main className={s.content}>
@@ -289,9 +284,9 @@ export function MainPage({ page = 'reminders' }: { page?: 'reminders' | 'teamEdi
       )}
 
       {creatingTeam && (
-        <TeamCreateModal
+        <TeamFormModal
           onClose={() => setCreatingTeam(false)}
-          onCreate={draft => {
+          onSave={draft => {
             const team = createTeam(draft);
             setCreatingTeam(false);
             setQuery('');

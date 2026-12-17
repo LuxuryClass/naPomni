@@ -13,3 +13,14 @@ export interface Team extends TeamDraft {
   short: string;
   role: MemberRole;
 }
+
+export interface TeamMember {
+  userId: string;
+  email: string;
+  role: MemberRole;
+}
+
+export type TeamAction =
+  | { type: 'edit'; draft: TeamDraft }
+  | { type: 'promote' | 'demote' | 'exclude'; userId: string }
+  | { type: 'leave' | 'delete' };

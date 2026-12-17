@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import * as api from '../api/teams';
-import type { TeamDraft, UserProfile } from '../types';
+import type { TeamAction, TeamDraft, UserProfile } from '../types';
 
 export function useTeams(user: UserProfile) {
   const [teams, setTeams] = useState(() => api.fetchTeams(user));
@@ -11,5 +11,10 @@ export function useTeams(user: UserProfile) {
     return team;
   }
 
-  return { teams, createTeam };
+  function updateTeam(teamId: string, action: TeamAction) {
+    api.applyTeamAction(user, teamId, action);
+    setTeams(api.fetchTeams(user));
+  }
+
+  return { teams, createTeam, updateTeam };
 }
