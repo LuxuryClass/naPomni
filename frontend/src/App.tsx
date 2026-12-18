@@ -1,3 +1,4 @@
+import { InvitePage } from './pages/TeamPage/Invite';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { MainPage } from './pages/MainPage/MainPage';
 import { ProfilePage } from './pages/ProfilePage/ProfilePage';
@@ -11,6 +12,7 @@ const router = createBrowserRouter([
     element: <RequireAuth />,
     errorElement: <main>Не удалось проверить сессию. <button onClick={() => window.location.reload()}>Повторить</button></main>,
     children: [
+      { path: '/', element: <InvitePage /> },
       { path: ROUTES.login, element: <Navigate to={ROUTES.main} replace /> },
       { path: ROUTES.main, element: <MainPage /> },
       { path: ROUTES.teamReminders, element: <MainPage /> },

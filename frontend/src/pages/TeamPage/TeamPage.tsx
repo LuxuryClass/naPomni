@@ -1,3 +1,4 @@
+import { InviteModal } from './Invite';
 import { useState } from 'react';
 import { generatePath, Link, useNavigate } from 'react-router-dom';
 import { Button, DropdownMenu, MenuItem, Modal } from '@skbkontur/react-ui';
@@ -34,6 +35,7 @@ export function TeamPage({ team, user, onAction }: Props) {
   const members = teamMembers(user, team);
   const admin = team.role === 'Admin';
   const lastAdmin = admin && members.filter(m => m.role === 'Admin').length === 1;
+  const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState<Confirmation | null>(null);
   const [error, setError] = useState('');
@@ -73,7 +75,10 @@ export function TeamPage({ team, user, onAction }: Props) {
       </section>
 
       <section>
-        <h2>Участники <span className={s.count}>{members.length}</span></h2>
+        <div className={s.actions}>
+          <h2>Участники <span className={s.count}>{members.length}</span></h2>
+          {admin && <Button onClick={() => setInviting(true)}>Пригласить</Button>}
+        </div>
         <ul>
           {members.map(member => {
             const self = member.userId === user.id;
@@ -128,7 +133,9 @@ export function TeamPage({ team, user, onAction }: Props) {
         {admin && <Button onClick={() => setPending({ type: 'delete' })}><span className={s.danger}>{labels.delete}</span></Button>}
       </footer>
 
-      {editing && <TeamFormModal team={team} onClose={() => setEditing(false)} onSave={draft => {
+      {admin && inviting && <InviteModal teamId={team.id} user={user} onClose={() => setInviting(false)} />}
+
+      {admin && editing && <TeamFormModal team={team} onClose={() => setEditing(false)} onSave={draft => {
         onAction({ type: 'edit', draft });
         setEditing(false);
       }} />}

@@ -30,6 +30,15 @@ export function fetchTeams(user: UserProfile): Team[] {
       if (team.hidden) teams.delete(team.id);
       else teams.set(team.id, team);
     }
+    // После выпуска приглашения состав команды общий для локальных аккаунтов.
+    for (const shared of readShared()) {
+      const member = shared.members.find(m => m.userId === user.id);
+      if (shared.hidden || shared.removed.includes(user.id)) teams.delete(shared.id);
+      else if (member) {
+        const { id, name, short, icon, color, members } = shared;
+        teams.set(id, { id, name, short, icon, color, members, role: member.role });
+      }
+    }
   } catch (error) {
     console.error('Не удалось загрузить локальные команды', error);
   }
@@ -68,7 +77,7 @@ export function teamMembers(user: UserProfile, team: StoredTeam): TeamMember[] {
 
 export function applyTeamAction(user: UserProfile, teamId: string, action: TeamAction) {
   const stored = readTeams(user.id);
-  const team = [...stored, ...demoTeams(user)].find(item => item.id === teamId);
+  const team: StoredTeam | undefined = fetchTeams(user).find(item => item.id === teamId);
   if (!team || team.hidden) throw new Error('Команда не найдена.');
   if (action.type !== 'leave' && team.role !== 'Admin') {
     throw new Error('Действие доступно только администратору.');
@@ -96,7 +105,75 @@ export function applyTeamAction(user: UserProfile, teamId: string, action: TeamA
       throw new Error('Сначала назначьте другого администратора.');
     }
   }
+  const shared = readShared().find(item => item.id === teamId);
+  if (shared && shared.members.some(m => m.userId === user.id)) {
+    if (action.type === 'leave') {
+      next.members = next.members.filter(m => m.userId !== user.id);
+      next.hidden = false;
+      shared.removed.push(user.id);
+    }
+    if (action.type === 'exclude') shared.removed.push(action.userId);
+    saveShared({ ...shared, ...next });
+    return;
+  }
   const updated = stored.filter(item => item.id !== teamId);
   if (!next.hidden || DEMO_TEAMS.some(item => item.id === teamId)) updated.push(next);
   localStorage.setItem(storageKey(user.id), JSON.stringify(updated));
+}
+
+const sharedKey = 'napomni.demo.sharedTeams';
+export interface Invite {
+  token: string;
+  expiresAt: number;
+}
+
+type SharedTeam = StoredTeam & {
+  members: TeamMember[];
+  removed: string[];
+  invite: Invite;
+};
+
+function readShared(): SharedTeam[] {
+  return JSON.parse(localStorage.getItem(sharedKey) ?? '[]');
+}
+
+function saveShared(team: SharedTeam) {
+  const others = readShared().filter(item => item.id !== team.id);
+  localStorage.setItem(sharedKey, JSON.stringify([...others, team]));
+}
+
+export function requireAdmin(user: UserProfile, teamId: string) {
+  const team = fetchTeams(user).find(item => item.id === teamId);
+  if (team?.role !== 'Admin') throw new Error('Доступно только администратору команды.');
+  return team;
+}
+
+export function getInvite(user: UserProfile, teamId: string, renew = false): Invite {
+  const team = requireAdmin(user, teamId);
+  const existing = readShared().find(item => item.id === teamId);
+  if (!renew && existing && existing.invite.expiresAt > Date.now()) return existing.invite;
+  const invite = { token: crypto.randomUUID(), expiresAt: Date.now() + 7 * 86400000 };
+  saveShared({ ...team, members: teamMembers(user, team), removed: existing?.removed ?? [], invite });
+  return invite;
+}
+
+function resolveInvite(token: string) {
+  return readShared().find(team => !team.hidden && team.invite.token === token && team.invite.expiresAt > Date.now());
+}
+
+export function previewInvite(token: string) {
+  const team = resolveInvite(token);
+  return team && { id: team.id, name: team.name };
+}
+
+export function joinTeam(user: UserProfile, token: string) {
+  const team = resolveInvite(token);
+  if (!team) throw new Error('Ссылка устарела. Попросите администратора прислать новую.');
+  if (!team.members.some(m => m.userId === user.id)) {
+    team.members = team.members.filter(m => m.email !== user.email);
+    team.members.push({ userId: user.id, email: user.email, role: 'Member' });
+    team.removed = team.removed.filter(id => id !== user.id);
+    saveShared(team);
+  }
+  return team.id;
 }

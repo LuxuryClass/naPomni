@@ -63,3 +63,27 @@
   .role { grid-area: 2 / 1; justify-content: start; font-size: 14px; }
   .summary { flex-wrap: wrap; }
 }
+
+.dialog {
+  display: grid;
+  gap: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.dialog .note {
+  padding: 12px 16px;
+  background: var(--rail);
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.invitePage {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.invitePage .dialog { width: min(440px, 100%); }
+.invitePage a { color: var(--accent-hover); text-align: center; }

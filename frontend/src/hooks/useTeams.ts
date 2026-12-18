@@ -1,9 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import * as api from '../api/teams';
 import type { TeamAction, TeamDraft, UserProfile } from '../types';
 
 export function useTeams(user: UserProfile) {
   const [teams, setTeams] = useState(() => api.fetchTeams(user));
+
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => {
+      if (event.key === 'napomni.demo.sharedTeams') setTeams(api.fetchTeams(user));
+    };
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [user]);
 
   function createTeam(draft: TeamDraft) {
     const team = api.createTeam(user.id, draft);
