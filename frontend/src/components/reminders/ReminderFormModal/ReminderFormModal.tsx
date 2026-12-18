@@ -154,7 +154,7 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
           </label>
           <label className={s.field}>
             <span className={s.label}>Описание задачи</span>
-            <Textarea size="medium" value={description} onValueChange={setDescription} rows={1} width="100%" placeholder="Описание задачи" />
+            <Textarea size="medium" value={description} onValueChange={setDescription} rows={1} width="100%" placeholder="Укажите, кто отвечает за задачу и что нужно сделать" />
           </label>
           <fieldset className={s.group}>
             <legend>Когда</legend>
@@ -224,6 +224,7 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
           </label>
           <div className={s.field}>
             <span className={s.label}>Куда придёт</span>
+            <span className={s.hint}>Деморежим. Сообщения в Telegram не отправляются.</span>
             {!teamId ? <span className={s.hint}>Сначала выберите команду</span>
               : channelsLoading ? <span className={s.hint}>Загружаем чаты команды…</span>
               : channelsError ? (

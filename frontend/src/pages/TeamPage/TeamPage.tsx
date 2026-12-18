@@ -1,4 +1,5 @@
 import { InviteModal } from './Invite';
+import { TelegramModal } from './TelegramModal';
 import { useState } from 'react';
 import { generatePath, Link, useNavigate } from 'react-router-dom';
 import { Button, DropdownMenu, MenuItem, Modal } from '@skbkontur/react-ui';
@@ -10,7 +11,7 @@ import { TeamFormModal } from '../../components/teams/TeamFormModal';
 import { TeamIcon } from '../../components/teams/TeamIcon';
 import { useChannels } from '../../hooks/useChannels';
 import { ROUTES } from '../../routes';
-import type { Team, TeamAction, UserProfile } from '../../types';
+import type { ChannelTarget, Team, TeamAction, UserProfile } from '../../types';
 import s from './TeamPage.module.css';
 
 interface Props {
@@ -36,6 +37,7 @@ export function TeamPage({ team, user, onAction }: Props) {
   const admin = team.role === 'Admin';
   const lastAdmin = admin && members.filter(m => m.role === 'Admin').length === 1;
   const [inviting, setInviting] = useState(false);
+  const [telegram, setTelegram] = useState<'connect' | ChannelTarget>();
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState<Confirmation | null>(null);
   const [error, setError] = useState('');
@@ -112,7 +114,11 @@ export function TeamPage({ team, user, onAction }: Props) {
       </section>
 
       <section>
-        <h2>Каналы доставки</h2>
+        <div className={s.actions}>
+          <h2>Каналы доставки</h2>
+          {admin && <Button onClick={() => setTelegram('connect')}>Подключить Telegram-чат</Button>}
+        </div>
+        <p>Деморежим. Чаты хранятся в браузере, сообщения в Telegram не отправляются.</p>
         {channels.loading ? <p>Загружаем чаты…</p> : channels.error ? (
           <p>{channels.error} <Button onClick={channels.reload}>Повторить</Button></p>
         ) : channels.items.length === 0 ? <p>Нет подключённых Telegram-чатов.</p> : (
@@ -121,6 +127,7 @@ export function TeamPage({ team, user, onAction }: Props) {
               <li key={channel.channelTargetId} className={s.channel}>
                 <span>{channel.title}</span>
                 <span>{channel.type}</span>
+                {admin && <Button use="text" onClick={() => setTelegram(channel)}>Отключить</Button>}
                 {channel.errorMessage && <span className={s.danger}>{channel.errorMessage}</span>}
               </li>
             ))}
@@ -134,6 +141,10 @@ export function TeamPage({ team, user, onAction }: Props) {
       </footer>
 
       {admin && inviting && <InviteModal teamId={team.id} user={user} onClose={() => setInviting(false)} />}
+      {admin && telegram && <TelegramModal user={user} teamId={team.id}
+        chat={telegram === 'connect' ? undefined : telegram}
+        onClose={() => setTelegram(undefined)}
+        onSuccess={() => { setTelegram(undefined); channels.reload(); }} />}
 
       {admin && editing && <TeamFormModal team={team} onClose={() => setEditing(false)} onSave={draft => {
         onAction({ type: 'edit', draft });
