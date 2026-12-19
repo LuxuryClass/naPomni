@@ -1,5 +1,7 @@
 import type { Reminder, ReminderDraft } from '../types';
 import { SEED_REMINDERS } from '../mocks';
+import { currentUser } from './auth';
+import { fetchTeams, requireAdmin } from './teams';
 
 let store: Reminder[] = [...SEED_REMINDERS];
 
@@ -20,13 +22,26 @@ export async function createReminder(draft: ReminderDraft): Promise<Reminder> {
 
 export async function updateReminder(id: string, patch: Partial<Reminder>): Promise<Reminder> {
   await delay();
-  store = store.map(r => (r.id === id ? { ...r, ...patch } : r));
   const found = store.find(r => r.id === id);
-  if (!found) throw new Error('Reminder not found');
-  return { ...found };
+  if (!found) throw new Error('Напоминание не найдено.');
+  const user = currentUser();
+  if (!user || !fetchTeams(user).some(team => team.id === found.teamId)) {
+    throw new Error('Редактировать напоминание может только участник команды.');
+  }
+  if (patch.teamId !== undefined && patch.teamId !== found.teamId) {
+    throw new Error('Нельзя изменить команду напоминания.');
+  }
+  const updated = { ...found, ...patch, id, teamId: found.teamId };
+  store = store.map(r => r.id === id ? updated : r);
+  return { ...updated };
 }
 
 export async function deleteReminder(id: string): Promise<void> {
   await delay();
+  const reminder = store.find(r => r.id === id);
+  if (!reminder) throw new Error('Напоминание не найдено.');
+  const user = currentUser();
+  if (!user) throw new Error('Войдите в аккаунт.');
+  requireAdmin(user, reminder.teamId);
   store = store.filter(r => r.id !== id);
 }

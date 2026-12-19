@@ -21,26 +21,27 @@ interface Props {
 
 export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComplete, onDelete }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteError, setDeleteError] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [saving, setSaving] = useState(false);
   const titleId = useId();
   const { items, loading, error } = useChannels(reminder.teamId);
   const chats = items.filter(chat => reminder.channelTargetIds?.includes(chat.channelTargetId));
-  if (confirmDelete) {
+  const canDelete = team?.id === reminder.teamId && team.role === 'Admin';
+  if (canDelete && confirmDelete) {
     const back = () => {
       if (!saving) {
-        setDeleteError(false);
+        setDeleteError('');
         setConfirmDelete(false);
       }
     };
     const deleteReminder = async () => {
       if (saving) return;
       setSaving(true);
-      setDeleteError(false);
+      setDeleteError('');
       try {
         await onDelete(reminder.id);
-      } catch {
-        setDeleteError(true);
+      } catch (reason) {
+        setDeleteError(reason instanceof Error ? reason.message : 'Не удалось удалить напоминание.');
       } finally {
         setSaving(false);
       }
@@ -52,7 +53,7 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
             <IconTrashCanRegular64 aria-hidden="true" />
             <h2 id={titleId}>Удалить напоминание?</h2>
           <p className={s.confirmMessage}>Напоминание «{reminder.title}» будет удалено. Уверены, что хотите удалить это напоминание?</p>
-          {deleteError && <p role="alert" className={s.error}>Не удалось удалить напоминание. Попробуйте ещё раз.</p>}
+          {deleteError && <p role="alert" className={s.error}>{deleteError}</p>}
           </div>
         </Modal.Body>
         <Modal.Footer>
@@ -105,9 +106,9 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
       </Modal.Body>
 
       <Modal.Footer>
-        <div className="reminder-actions">
+        <div className={canDelete ? 'reminder-actions' : undefined}>
           <Button size="medium" className="reminder-primary" use="accent" onClick={() => { onClose(); onEdit(reminder); }}>Редактировать</Button>
-          <Button size="medium" onClick={() => setConfirmDelete(true)}>Удалить</Button>
+          {canDelete && <Button size="medium" onClick={() => setConfirmDelete(true)}>Удалить</Button>}
         </div>
       </Modal.Footer>
     </Modal>

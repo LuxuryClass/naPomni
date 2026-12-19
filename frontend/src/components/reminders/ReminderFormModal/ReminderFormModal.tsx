@@ -210,6 +210,7 @@ export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onCl
             <span className={s.label}>Команда *</span>
             <Select<string> size="medium"
               items={teamItems}
+              disabled={editing}
               value={teamId || undefined}
               placeholder="Выберите команду"
               error={errors.team}
