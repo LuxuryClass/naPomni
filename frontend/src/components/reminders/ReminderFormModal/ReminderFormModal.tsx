@@ -11,14 +11,14 @@ import s from './ReminderFormModal.module.css';
 
 interface Props {
   teams: Team[];
-  editing: boolean;
   initial: Reminder | null;
   defaultTeamId?: string;
   onClose: () => void;
   onSubmit: (draft: ReminderDraft) => Promise<void>;
 }
 
-export function ReminderFormModal({ teams, initial, editing, defaultTeamId, onClose, onSubmit }: Props) {
+export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSubmit }: Props) {
+  const editing = initial !== null;
   const [title, setTitle] = useState(initial?.title ?? '');
   const [date, setDate] = useState(initial ? toPickerValue(initial.date) : '');
   const [time, setTime] = useState(initial ? formatTime(initial.date) : '10:00');

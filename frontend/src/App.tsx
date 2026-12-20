@@ -1,3 +1,6 @@
+import { AppLayout } from './components/layout/AppLayout';
+import { TeamPage } from './pages/TeamPage/TeamPage';
+import { SettingsPage } from './pages/SettingsPage/SettingsPage';
 import { InvitePage } from './pages/TeamPage/Invite';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { MainPage } from './pages/MainPage/MainPage';
@@ -14,10 +17,15 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <InvitePage /> },
       { path: ROUTES.login, element: <Navigate to={ROUTES.main} replace /> },
-      { path: ROUTES.main, element: <MainPage /> },
-      { path: ROUTES.teamReminders, element: <MainPage /> },
-      { path: ROUTES.teamEditor, element: <MainPage page="teamEditor" /> },
-      { path: ROUTES.settings, element: <MainPage page="settings" /> },
+      {
+        element: <AppLayout />,
+        children: [
+          { path: ROUTES.main, element: <MainPage /> },
+          { path: ROUTES.teamReminders, element: <MainPage /> },
+          { path: ROUTES.teamEditor, element: <TeamPage /> },
+          { path: ROUTES.settings, element: <SettingsPage /> },
+        ],
+      },
       { path: ROUTES.profile, element: <ProfilePage /> },
     ],
   },

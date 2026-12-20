@@ -1,3 +1,4 @@
+import { useAppLayout } from '../../components/layout/AppLayout';
 import { InviteModal } from './Invite';
 import { TelegramModal } from './TelegramModal';
 import { useState } from 'react';
@@ -30,7 +31,15 @@ const labels = {
 
 type Confirmation = Exclude<TeamAction, { type: 'edit' }>;
 
-export function TeamPage({ team, user, onAction }: Props) {
+export function TeamPage() {
+  const { activeTeam, user, updateTeam } = useAppLayout();
+  if (!activeTeam) return null;
+
+  return <TeamDetails key={activeTeam.id} team={activeTeam} user={user}
+    onAction={action => updateTeam(activeTeam.id, action)} />;
+}
+
+function TeamDetails({ team, user, onAction }: Props) {
   const navigate = useNavigate();
   const channels = useChannels(team.id);
   const members = teamMembers(user, team);

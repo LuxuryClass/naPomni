@@ -1,0 +1,13 @@
+.header {
+  display: grid;
+  justify-items: start;
+  gap: 24px;
+  padding-top: 40px;
+}
+
+.header h1 {
+  font-weight: 700;
+  margin: 0;
+  font-size: 32px;
+}
+
