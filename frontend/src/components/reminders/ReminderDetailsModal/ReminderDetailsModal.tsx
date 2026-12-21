@@ -107,7 +107,7 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
 
       <Modal.Footer>
         <div className={canDelete ? 'reminder-actions' : undefined}>
-          <Button size="medium" className="reminder-primary" use="accent" onClick={() => { onClose(); onEdit(reminder); }}>Редактировать</Button>
+          <Button size="medium" className="reminder-primary" use="accent" onClick={() => onEdit(reminder)}>Редактировать</Button>
           {canDelete && <Button size="medium" onClick={() => setConfirmDelete(true)}>Удалить</Button>}
         </div>
       </Modal.Footer>
