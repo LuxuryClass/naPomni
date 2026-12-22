@@ -1,9 +1,10 @@
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { useAppLayout } from '../../components/layout/AppLayout';
 import { InviteModal } from './Invite';
 import { TelegramModal } from './TelegramModal';
 import { useState } from 'react';
 import { generatePath, Link, useNavigate } from 'react-router-dom';
-import { Button, DropdownMenu, MenuItem, Modal } from '@skbkontur/react-ui';
+import { Button, DropdownMenu, MenuItem } from '@skbkontur/react-ui';
 import { IconArrowCLeftRegular20 } from '@skbkontur/icons/IconArrowCLeftRegular20';
 import { IconJewelCrownRegular24 } from '@skbkontur/icons/IconJewelCrownRegular24';
 import { IconUiMenuDots3HRegular20 } from '@skbkontur/icons/IconUiMenuDots3HRegular20';
@@ -161,26 +162,19 @@ function TeamDetails({ team, user, onAction }: Props) {
       }} />}
 
       {pending && (
-        <Modal onClose={cancel} width="min(520px, 96vw)">
-          <Modal.Header>{labels[pending.type]}?</Modal.Header>
-          <Modal.Body>
-            <div className={s.message}>
-              {target && <p>Участник <b>{target.email}</b></p>}
-              {pending.type === 'promote' && 'Участник сможет управлять составом и удалить команду.'}
-              {pending.type === 'demote' && 'Участник потеряет доступ к управлению командой.'}
-              {pending.type === 'exclude' && 'Участник потеряет доступ к напоминаниям команды.'}
-              {pending.type === 'leave' && `Вы потеряете доступ к команде «${team.name}» и её напоминаниям.`}
-              {pending.type === 'delete' && `Команда «${team.name}» исчезнет из вашего демоаккаунта. Отменить удаление нельзя.`}
-              {error && <p role="alert" className={s.danger}>{error}</p>}
-            </div>
-          </Modal.Body>
-          <Modal.Footer>
-            <div className={s.actions}>
-              <Button use={pending.type === 'promote' ? 'accent' : 'danger'} onClick={confirm}>{labels[pending.type]}</Button>
-              <Button onClick={cancel}>Отменить</Button>
-            </div>
-          </Modal.Footer>
-        </Modal>
+        <ConfirmModal title={labels[pending.type] + '?'} actionsClassName={s.actions}
+          tone={pending.type === 'promote' ? 'accent' : 'danger'}
+          confirmText={labels[pending.type]} onConfirm={confirm} onCancel={cancel}>
+          <div className={s.message}>
+            {target && <p>Участник <b>{target.email}</b></p>}
+            {pending.type === 'promote' && 'Участник сможет управлять составом и удалить команду.'}
+            {pending.type === 'demote' && 'Участник потеряет доступ к управлению командой.'}
+            {pending.type === 'exclude' && 'Участник потеряет доступ к напоминаниям команды.'}
+            {pending.type === 'leave' && `Вы потеряете доступ к команде «${team.name}» и её напоминаниям.`}
+            {pending.type === 'delete' && `Команда «${team.name}» исчезнет из вашего демоаккаунта. Отменить удаление нельзя.`}
+            {error && <p role="alert" className={s.danger}>{error}</p>}
+          </div>
+        </ConfirmModal>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { ConfirmActions } from '../../components/ConfirmModal';
 import { useState } from 'react';
 import { Button, Input, Modal } from '@skbkontur/react-ui';
 import { generatePath, Link, Navigate, useNavigate, useOutletContext } from 'react-router-dom';
@@ -54,10 +55,10 @@ export function InviteModal({ user, teamId, onClose }: Props) {
       </Modal.Body>
       <Modal.Footer>
         <div className={s.actions}>
-          {!invite ? <Button use="accent" onClick={generate}>Получить ссылку</Button> : renew ? <>
-            <Button use="danger" onClick={generate}>Заменить ссылку</Button>
-            <Button onClick={() => setRenew(false)}>Отмена</Button>
-          </> : <>
+          {!invite ? <Button use="accent" onClick={generate}>Получить ссылку</Button> : renew ? (
+            <ConfirmActions confirmText="Заменить ссылку" cancelText="Отмена"
+              onConfirm={generate} onCancel={() => setRenew(false)} />
+          ) : <>
             <Button use="accent" onClick={copy}>Скопировать ссылку</Button>
             <Button onClick={() => { setMessage(''); setRenew(true); }}>Создать новую</Button>
           </>}

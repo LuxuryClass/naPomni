@@ -1,7 +1,8 @@
 import { IconTimeClockRegular16 } from '@skbkontur/icons/IconTimeClockRegular16';
 // src/components/reminders/ReminderFormModal.tsx
-import { useEffect, useMemo, useState } from 'react';
-import { useBlocker } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { useUnsavedChanges } from '../../../hooks/useUnsavedChanges';
+import { ConfirmModal } from '../../ConfirmModal';
 import { Button, Checkbox, DatePicker, Input, Modal, Select, Textarea, ThemeContext, Token, TokenInput, TokenInputType } from '@skbkontur/react-ui';
 import { calendarTheme } from '../../../styles/calendarTheme';
 import type { ChannelTarget, Reminder, ReminderDraft, RepeatUnit, Team } from '../../../types';
@@ -35,38 +36,13 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
   const [repeatEvery, setRepeatEvery] = useState(String(initial?.repeatEvery ?? 1));
   const [repeatUnit, setRepeatUnit] = useState<RepeatUnit>(initial?.repeatUnit ?? 'Day');
   const [saving, setSaving] = useState(false);
-  const [confirmExit, setConfirmExit] = useState(false);
   const snapshot = JSON.stringify([
     title, description, date, time, teamId, [...channelTargetIds].sort(), repeatMode,
     repeatMode === 'repeat' ? [repeatEvery, repeatUnit] : null,
   ]);
   const [original] = useState(snapshot);
   const dirty = snapshot !== original;
-  const blocker = useBlocker(dirty);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = true;
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-
-  const requestClose = () => {
-    if (saving) return;
-    if (dirty) setConfirmExit(true);
-    else onClose();
-  };
-  const stay = () => {
-    setConfirmExit(false);
-    if (blocker.state === 'blocked') blocker.reset();
-  };
-  const leave = () => {
-    if (blocker.state === 'blocked') blocker.proceed();
-    onClose();
-  };
+  const { confirmExit, requestClose, stay, leave } = useUnsavedChanges(dirty, onClose, saving);
   const [errors, setErrors] = useState<{
     title?: boolean;
     date?: boolean;
@@ -128,18 +104,12 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
     }
   };
 
-  if (confirmExit || blocker.state === 'blocked') {
+  if (confirmExit) {
     return (
-      <Modal alignTop noClose mobileAppearance="top" disableClose={saving} onClose={stay} width="min(700px, 96vw)">
-        <Modal.Header>Закрыть редактор напоминания?</Modal.Header>
-        <Modal.Body><p className={s.confirmMessage}>Вы не сохранили внесённые изменения. Уверены, что хотите закрыть редактор напоминания?</p></Modal.Body>
-        <Modal.Footer>
-          <div className="reminder-actions">
-            <Button size="large" className="reminder-primary" use="accent" disabled={saving} onClick={leave}>Закрыть</Button>
-            <Button size="large" disabled={saving} onClick={stay}>Отмена</Button>
-          </div>
-        </Modal.Footer>
-      </Modal>
+      <ConfirmModal title="Закрыть редактор напоминания?" large width={700} busy={saving}
+        tone="primary" confirmText="Закрыть" cancelText="Отмена" onConfirm={leave} onCancel={stay}>
+        <p className={s.confirmMessage}>Вы не сохранили внесённые изменения. Уверены, что хотите закрыть редактор напоминания?</p>
+      </ConfirmModal>
     );
   }
 
