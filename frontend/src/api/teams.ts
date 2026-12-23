@@ -1,3 +1,4 @@
+import { isAdmin, teamActionGuard, teamPermissions, type TeamPermission } from '../utils/teamPermissions';
 import { teamInitials } from '../utils/teamInitials';
 import { DEMO_ADMIN, DEMO_ADMIN_TEAM_IDS, DEMO_TEAMS } from '../mocks';
 import type { Team, TeamAction, TeamDraft, TeamMember, UserProfile } from '../types';
@@ -66,7 +67,7 @@ export function teamMembers(user: UserProfile, team: StoredTeam): TeamMember[] {
   if (!DEMO_TEAMS.some(item => item.id === team.id)) return [self];
 
   const adminEmail = DEMO_ADMIN_TEAM_IDS.includes(team.id) ? DEMO_ADMIN.email : 'lead@example.org';
-  const lead = adminEmail === user.email && team.role !== 'Admin' ? 'manager@example.org' : adminEmail;
+  const lead = adminEmail === user.email && !isAdmin(team.role) ? 'manager@example.org' : adminEmail;
   const members: TeamMember[] = [
     { userId: 'demo-lead', email: lead, role: 'Admin' },
     { userId: 'demo-ivan', email: 'ivan@example.org', role: 'Member' },
@@ -79,30 +80,22 @@ export function applyTeamAction(user: UserProfile, teamId: string, action: TeamA
   const stored = readTeams(user.id);
   const team: StoredTeam | undefined = fetchTeams(user).find(item => item.id === teamId);
   if (!team || team.hidden) throw new Error('Команда не найдена.');
-  if (action.type !== 'leave' && team.role !== 'Admin') {
-    throw new Error('Действие доступно только администратору.');
-  }
-  const next = { ...team, members: teamMembers(user, team) };
+  const members = teamMembers(user, team);
+  const checkAction = teamActionGuard(team, members, user.id);
+  const error = checkAction(action);
+  if (error) throw new Error(error);
+  const next = { ...team, members };
   if (action.type === 'edit') {
     Object.assign(next, teamFields(action.draft));
   } else if (action.type === 'delete' || action.type === 'leave') {
-    if (action.type === 'leave' && !next.members.some(m => m.role === 'Admin' && m.userId !== user.id)) {
-      throw new Error('Сначала назначьте другого администратора.');
-    }
     next.hidden = true;
   } else if ('userId' in action) {
-    const target = next.members.find(m => m.userId === action.userId);
-    if (!target || (target.userId === user.id && action.type === 'exclude')) {
-      throw new Error('Участник недоступен.');
-    }
     if (action.type === 'exclude') {
-      next.members = next.members.filter(m => m !== target);
+      next.members = next.members.filter(m => m.userId !== action.userId);
     } else {
-      target.role = action.type === 'promote' ? 'Admin' : 'Member';
-      if (target.userId === user.id) next.role = target.role;
-    }
-    if (!next.members.some(m => m.role === 'Admin')) {
-      throw new Error('Сначала назначьте другого администратора.');
+      const role = action.type === 'promote' ? 'Admin' : 'Member';
+      next.members = members.map(m => m.userId === action.userId ? { ...m, role } : m);
+      if (action.userId === user.id) next.role = role;
     }
   }
   const shared = readShared().find(item => item.id === teamId);
@@ -142,14 +135,16 @@ function saveShared(team: SharedTeam) {
   localStorage.setItem(sharedKey, JSON.stringify([...others, team]));
 }
 
-export function requireAdmin(user: UserProfile, teamId: string) {
+export function requireTeamPermission(user: UserProfile | null, teamId: string, permission: TeamPermission) {
+  if (!user) throw new Error('Войдите в аккаунт.');
   const team = fetchTeams(user).find(item => item.id === teamId);
-  if (team?.role !== 'Admin') throw new Error('Доступно только администратору команды.');
+  if (!team) throw new Error('Команда недоступна.');
+  if (!teamPermissions(team)[permission]) throw new Error('Доступно только администратору команды.');
   return team;
 }
 
 export function getInvite(user: UserProfile, teamId: string, renew = false): Invite {
-  const team = requireAdmin(user, teamId);
+  const team = requireTeamPermission(user, teamId, 'invite');
   const existing = readShared().find(item => item.id === teamId);
   if (!renew && existing && existing.invite.expiresAt > Date.now()) return existing.invite;
   const invite = { token: crypto.randomUUID(), expiresAt: Date.now() + 7 * 86400000 };

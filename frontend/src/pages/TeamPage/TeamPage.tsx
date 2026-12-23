@@ -1,3 +1,4 @@
+import { isAdmin, teamActionGuard, teamPermissions } from '../../utils/teamPermissions';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { useAppLayout } from '../../components/layout/AppLayout';
 import { InviteModal } from './Invite';
@@ -44,8 +45,10 @@ function TeamDetails({ team, user, onAction }: Props) {
   const navigate = useNavigate();
   const channels = useChannels(team.id);
   const members = teamMembers(user, team);
-  const admin = team.role === 'Admin';
-  const lastAdmin = admin && members.filter(m => m.role === 'Admin').length === 1;
+  const rights = teamPermissions(team);
+  const checkAction = teamActionGuard(team, members, user.id);
+  const can = (action: TeamAction) => !checkAction(action);
+  const canLeave = can({ type: 'leave' });
   const [inviting, setInviting] = useState(false);
   const [telegram, setTelegram] = useState<'connect' | ChannelTarget>();
   const [editing, setEditing] = useState(false);
@@ -83,35 +86,37 @@ function TeamDetails({ team, user, onAction }: Props) {
           <TeamIcon icon={team.icon} short={team.short} />
         </span>
         <h2>{team.name}</h2>
-        {admin && <Button onClick={() => setEditing(true)}>Редактировать</Button>}
+        {rights.edit && <Button onClick={() => setEditing(true)}>Редактировать</Button>}
       </section>
 
       <section>
         <div className={s.actions}>
           <h2>Участники <span className={s.count}>{members.length}</span></h2>
-          {admin && <Button onClick={() => setInviting(true)}>Пригласить</Button>}
+          {rights.invite && <Button onClick={() => setInviting(true)}>Пригласить</Button>}
         </div>
         <ul>
           {members.map(member => {
             const self = member.userId === user.id;
-            const isAdmin = member.role === 'Admin';
+            const memberAdmin = isAdmin(member.role);
+            const changeRole: TeamAction = { type: memberAdmin ? 'demote' : 'promote', userId: member.userId };
+            const exclude: TeamAction = { type: 'exclude', userId: member.userId };
             return (
               <li key={member.userId} className={s.member}>
                 <span>{member.email}{self && <span className={s.count}>вы</span>}</span>
                 <span className={s.role}>
-                  {isAdmin && <IconJewelCrownRegular24 color="#DA9A00" align="none" />}
-                  {isAdmin ? 'Администратор' : 'Сотрудник'}
+                  {memberAdmin && <IconJewelCrownRegular24 color="#DA9A00" align="none" />}
+                  {memberAdmin ? 'Администратор' : 'Сотрудник'}
                 </span>
-                {admin && !(self && lastAdmin) && (
+                {can(changeRole) && (
                   <DropdownMenu caption={
                     <Button use="text" aria-label={`Действия с участником ${member.email}`}>
                       <IconUiMenuDots3HRegular20 align="none" />
                     </Button>
                   }>
-                    <MenuItem onClick={() => setPending({ type: isAdmin ? 'demote' : 'promote', userId: member.userId })}>
-                      {isAdmin ? labels.demote : labels.promote}
+                    <MenuItem onClick={() => setPending(changeRole)}>
+                      {memberAdmin ? labels.demote : labels.promote}
                     </MenuItem>
-                    {!self && <MenuItem onClick={() => setPending({ type: 'exclude', userId: member.userId })}>
+                    {can(exclude) && <MenuItem onClick={() => setPending(exclude)}>
                       <span className={s.danger}>{labels.exclude}</span>
                     </MenuItem>}
                   </DropdownMenu>
@@ -120,13 +125,13 @@ function TeamDetails({ team, user, onAction }: Props) {
             );
           })}
         </ul>
-        {lastAdmin && <p>Чтобы выйти или снять с себя права, назначьте другого администратора.</p>}
+        {!canLeave && <p>Чтобы выйти или снять с себя права, назначьте другого администратора.</p>}
       </section>
 
       <section>
         <div className={s.actions}>
           <h2>Каналы доставки</h2>
-          {admin && <Button onClick={() => setTelegram('connect')}>Подключить Telegram-чат</Button>}
+          {rights.manageChannels && <Button onClick={() => setTelegram('connect')}>Подключить Telegram-чат</Button>}
         </div>
         <p>Деморежим. Чаты хранятся в браузере, сообщения в Telegram не отправляются.</p>
         {channels.loading ? <p>Загружаем чаты…</p> : channels.error ? (
@@ -137,7 +142,7 @@ function TeamDetails({ team, user, onAction }: Props) {
               <li key={channel.channelTargetId} className={s.channel}>
                 <span>{channel.title}</span>
                 <span>{channel.type}</span>
-                {admin && <Button use="text" onClick={() => setTelegram(channel)}>Отключить</Button>}
+                {rights.manageChannels && <Button use="text" onClick={() => setTelegram(channel)}>Отключить</Button>}
                 {channel.errorMessage && <span className={s.danger}>{channel.errorMessage}</span>}
               </li>
             ))}
@@ -146,22 +151,22 @@ function TeamDetails({ team, user, onAction }: Props) {
       </section>
 
       <footer className={s.actions}>
-        <Button disabled={lastAdmin} onClick={() => setPending({ type: 'leave' })}>{labels.leave}</Button>
-        {admin && <Button onClick={() => setPending({ type: 'delete' })}><span className={s.danger}>{labels.delete}</span></Button>}
+        <Button disabled={!canLeave} onClick={() => setPending({ type: 'leave' })}>{labels.leave}</Button>
+        {rights.delete && <Button onClick={() => setPending({ type: 'delete' })}><span className={s.danger}>{labels.delete}</span></Button>}
       </footer>
 
-      {admin && inviting && <InviteModal teamId={team.id} user={user} onClose={() => setInviting(false)} />}
-      {admin && telegram && <TelegramModal user={user} teamId={team.id}
+      {rights.invite && inviting && <InviteModal teamId={team.id} user={user} onClose={() => setInviting(false)} />}
+      {rights.manageChannels && telegram && <TelegramModal user={user} teamId={team.id}
         chat={telegram === 'connect' ? undefined : telegram}
         onClose={() => setTelegram(undefined)}
         onSuccess={() => { setTelegram(undefined); channels.reload(); }} />}
 
-      {admin && editing && <TeamFormModal team={team} onClose={() => setEditing(false)} onSave={draft => {
+      {rights.edit && editing && <TeamFormModal team={team} onClose={() => setEditing(false)} onSave={draft => {
         onAction({ type: 'edit', draft });
         setEditing(false);
       }} />}
 
-      {pending && (
+      {pending && can(pending) && (
         <ConfirmModal title={labels[pending.type] + '?'} actionsClassName={s.actions}
           tone={pending.type === 'promote' ? 'accent' : 'danger'}
           confirmText={labels[pending.type]} onConfirm={confirm} onCancel={cancel}>

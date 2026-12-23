@@ -1,3 +1,4 @@
+import { isAdmin } from '../../../utils/teamPermissions';
 import { generatePath, Link, NavLink, useParams } from 'react-router-dom';
 import { ROUTES } from '../../../routes';
 import { IconJewelCrownRegular24 } from '@skbkontur/icons/IconJewelCrownRegular24';
@@ -52,8 +53,8 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onCreateTeam }: Pro
           <nav className={s.teams}>
             {teams.map(team => {
               const selected = team.id === teamId;
-              const isAdmin = team.role === 'Admin';
-              const teamLabel = isAdmin ? `${team.name}. Вы администратор команды` : team.name;
+              const admin = isAdmin(team.role);
+              const teamLabel = admin ? `${team.name}. Вы администратор команды` : team.name;
               const reminderCount = reminderCountsByTeam.get(team.id) ?? 0;
 
               return (
@@ -64,7 +65,7 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onCreateTeam }: Pro
                   className={s.teamBtn}
                   aria-label={selected ? `${teamLabel}. Показать все напоминания` : `${teamLabel}. Напоминаний: ${reminderCount}`}
                 >
-                  <TeamBadge team={team} size={41} isAdmin={isAdmin} />
+                  <TeamBadge team={team} size={41} isAdmin={admin} />
                   <span className={s.teamName}>{team.name}</span>
                   <span className={s.teamCount} aria-hidden="true">
                     <span className={s.teamCountValue}>{reminderCount}</span>

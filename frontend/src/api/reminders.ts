@@ -1,7 +1,8 @@
 import type { Reminder, ReminderDraft } from '../types';
 import { SEED_REMINDERS } from '../mocks';
 import { currentUser } from './auth';
-import { fetchTeams, requireAdmin } from './teams';
+import { fetchTeams, requireTeamPermission } from './teams';
+import { teamPermissions } from '../utils/teamPermissions';
 
 let store: Reminder[] = [...SEED_REMINDERS];
 
@@ -10,11 +11,15 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 export async function fetchReminders(): Promise<Reminder[]> {
   await delay(400);
-  return store.map(r => ({ ...r }));
+  const user = currentUser();
+  if (!user) throw new Error('Войдите в аккаунт.');
+  const ids = new Set(fetchTeams(user).filter(team => teamPermissions(team).view).map(team => team.id));
+  return store.filter(r => ids.has(r.teamId)).map(r => ({ ...r }));
 }
 
 export async function createReminder(draft: ReminderDraft): Promise<Reminder> {
   await delay();
+  requireTeamPermission(currentUser(), draft.teamId, 'createReminder');
   const r: Reminder = { id: uid(), ...draft };
   store = [r, ...store];
   return { ...r };
@@ -24,10 +29,7 @@ export async function updateReminder(id: string, patch: Partial<Reminder>): Prom
   await delay();
   const found = store.find(r => r.id === id);
   if (!found) throw new Error('Напоминание не найдено.');
-  const user = currentUser();
-  if (!user || !fetchTeams(user).some(team => team.id === found.teamId)) {
-    throw new Error('Редактировать напоминание может только участник команды.');
-  }
+  requireTeamPermission(currentUser(), found.teamId, 'editReminder');
   if (patch.teamId !== undefined && patch.teamId !== found.teamId) {
     throw new Error('Нельзя изменить команду напоминания.');
   }
@@ -40,8 +42,6 @@ export async function deleteReminder(id: string): Promise<void> {
   await delay();
   const reminder = store.find(r => r.id === id);
   if (!reminder) throw new Error('Напоминание не найдено.');
-  const user = currentUser();
-  if (!user) throw new Error('Войдите в аккаунт.');
-  requireAdmin(user, reminder.teamId);
+  requireTeamPermission(currentUser(), reminder.teamId, 'deleteReminder');
   store = store.filter(r => r.id !== id);
 }

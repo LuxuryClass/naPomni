@@ -1,3 +1,4 @@
+import { teamPermissions } from '../../../utils/teamPermissions';
 import { ConfirmModal } from '../../ConfirmModal';
 import { useId, useState } from 'react';
 import { Button, Modal } from '@skbkontur/react-ui';
@@ -27,7 +28,7 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
   const titleId = useId();
   const { items, loading, error } = useChannels(reminder.teamId);
   const chats = items.filter(chat => reminder.channelTargetIds?.includes(chat.channelTargetId));
-  const canDelete = team?.id === reminder.teamId && team.role === 'Admin';
+  const { deleteReminder: canDelete, editReminder: canEdit } = teamPermissions(team?.id === reminder.teamId ? team : undefined);
   if (canDelete && confirmDelete) {
     const back = () => {
       if (!saving) {
@@ -101,7 +102,7 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
 
       <Modal.Footer>
         <div className={canDelete ? 'reminder-actions' : undefined}>
-          <Button size="medium" className="reminder-primary" use="accent" onClick={() => onEdit(reminder)}>Редактировать</Button>
+          {canEdit && <Button size="medium" className="reminder-primary" use="accent" onClick={() => onEdit(reminder)}>Редактировать</Button>}
           {canDelete && <Button size="medium" onClick={() => setConfirmDelete(true)}>Удалить</Button>}
         </div>
       </Modal.Footer>
