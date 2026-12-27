@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -7,8 +6,8 @@ using Reminders.Core.Dtos;
 using Reminders.Core.Exceptions;
 using Reminders.Core.Models;
 using Reminders.Core.Repositories;
+using Reminders.Core.Validation;
 using PasswordHasher = Reminders.Core.Security.PasswordHasher;
-using ValidationException = Reminders.Core.Exceptions.ValidationException;
 
 namespace Reminders.Core.Services;
 
@@ -43,7 +42,7 @@ public class AuthService
             Email = NormalizeEmail(request.Email),
             Password = request.Password
         };
-        ValidateRequest(normalizedRequest);
+        RequestValidator.Validate(normalizedRequest);
 
         if (await userRepository.FindByEmailAsync(normalizedRequest.Email, cancellationToken) is not null)
             throw CreateEmailConflict();
@@ -98,7 +97,7 @@ public class AuthService
             Email = NormalizeEmail(request.Email),
             Password = request.Password
         };
-        ValidateRequest(normalizedRequest);
+        RequestValidator.Validate(normalizedRequest);
 
         var user = await userRepository.FindByEmailAsync(normalizedRequest.Email, cancellationToken);
         if (user is null || user.DeactivatedAt.HasValue)
@@ -120,20 +119,6 @@ public class AuthService
         return email
             ?.Trim()
             .ToLowerInvariant() ?? string.Empty;
-    }
-
-    private static void ValidateRequest(object request)
-    {
-        var validationResults = new List<ValidationResult>();
-        if (!Validator.TryValidateObject(
-            request,
-            new ValidationContext(request),
-            validationResults,
-            validateAllProperties: true))
-        {
-            var errorMessages = validationResults.Select(result => result.ErrorMessage);
-            throw new ValidationException(string.Join(" ", errorMessages));
-        }
     }
 
     private static UserResponse CreateUserResponse(User user)
