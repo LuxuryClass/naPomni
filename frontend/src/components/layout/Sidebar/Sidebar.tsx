@@ -9,6 +9,7 @@ import { IconUiMenuDots3HRegular20 } from '@skbkontur/icons/IconUiMenuDots3HRegu
 import { ScrollContainer } from '@skbkontur/react-ui';
 import type { Team, UserProfile } from '../../../types';
 import { TeamIcon } from '../../teams/TeamIcon';
+import { UserAvatar } from '../UserAvatar';
 import s from './Sidebar.module.css';
 
 interface Props {
@@ -29,11 +30,6 @@ function TeamBadge({ team, size, isAdmin }: { team: Team; size: number; isAdmin:
 
 export function Sidebar({ teams, reminderCountsByTeam, user, onCreateTeam }: Props) {
   const { teamId } = useParams();
-  const initials = user.name.trim().split(/\s+/)
-    .slice(0, 2)
-    .map(word => word.charAt(0))
-    .join('')
-    .toUpperCase();
 
   return (
     <aside className={s.sidebar}>
@@ -95,9 +91,9 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onCreateTeam }: Pro
       </NavLink>
 
       <div className={s.userInfo}>
-        <span className={s.avatar} aria-hidden="true">{initials}</span>
+        <UserAvatar name={user.name} lastName={user.lastName} />
         <span className={s.userMeta}>
-          <b>{user.name}</b>
+          <b>{user.lastName} {user.name}</b>
           <small>{user.email}</small>
         </span>
       </div>

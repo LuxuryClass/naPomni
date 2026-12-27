@@ -1,13 +1,116 @@
-.header {
+.settings {
   display: grid;
-  justify-items: start;
-  gap: 24px;
-  padding-top: 40px;
+  grid-template-columns: clamp(240px, 16.67vw, 320px) minmax(0, 1fr);
+  gap: clamp(32px, 3.75vw, 72px);
+  margin: 36px 0 0;
+  min-height: calc(100% - 112px);
 }
 
-.header h1 {
-  font-weight: 700;
-  margin: 0;
+.settings h1,
+.settings h2 {
   font-size: 32px;
+  line-height: 40px;
 }
 
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: clamp(16px, 2.08vw, 40px);
+  border-right: 1px solid var(--rail);
+}
+
+.menu h1 {
+  margin-bottom: 12px;
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 0 16px;
+  height: 68px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.menu button:hover {
+  background: var(--rail);
+}
+
+.menu button[aria-current] {
+  background: #e8f3ff;
+  color: var(--accent);
+}
+
+.content {
+  min-width: 0;
+  padding: 36px clamp(0px, 2vw, 40px) 36px 0;
+}
+
+.content h2 {
+  margin-bottom: 32px;
+}
+
+.form {
+  max-width: 916px;
+  margin: 68px auto 0;
+}
+
+.form > span {
+  margin: 0 auto 70px;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 28px;
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 268px));
+  justify-content: end;
+  gap: clamp(16px, 2.6vw, 52px);
+  margin-top: 76px;
+}
+
+@media (max-width: 1100px) {
+  .settings {
+    display: block;
+  }
+
+  .menu {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 0;
+    border: none;
+  }
+
+  .menu h1 {
+    width: 100%;
+  }
+
+  .menu button {
+    height: 48px;
+    gap: 8px;
+  }
+
+  .form,
+  .actions {
+    margin-top: 32px;
+  }
+
+  .form > span {
+    margin-bottom: 32px;
+  }
+}

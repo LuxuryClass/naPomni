@@ -8,6 +8,8 @@ interface DemoAccount {
   id: string;
   salt: string;
   hash: string;
+  name?: string;
+  lastName?: string;
 }
 
 async function passwordHash(password: string, salt: string) {
@@ -19,17 +21,32 @@ async function passwordHash(password: string, salt: string) {
   return btoa(String.fromCharCode(...new Uint8Array(bits)));
 }
 
-export function currentUser(): UserProfile | null {
+function currentAccount() {
   const email = sessionStorage.getItem(sessionKey);
   if (!email) return null;
   const stored = localStorage.getItem(accountKey(email));
   if (!stored) return null;
   const account: DemoAccount = JSON.parse(stored);
+  return { email, account };
+}
+
+export function currentUser(): UserProfile | null {
+  const session = currentAccount();
+  if (!session) return null;
+  const { email, account } = session;
   return {
     id: account.id,
     email,
-    name: email === DEMO_ADMIN.email ? DEMO_ADMIN.name : email.split('@')[0],
+    name: account.name ?? (email === DEMO_ADMIN.email ? DEMO_ADMIN.name : email.split('@')[0]),
+    lastName: account.lastName ?? '',
   };
+}
+
+export function updateProfile(name: string, lastName: string) {
+  const session = currentAccount();
+  if (!session || !name.trim()) throw new Error('Не удалось сохранить профиль.');
+  const updated = { ...session.account, name: name.trim(), lastName: lastName.trim() };
+  localStorage.setItem(accountKey(session.email), JSON.stringify(updated));
 }
 
 export async function authenticate(mode: 'login' | 'register', inputEmail: string, password: string) {
