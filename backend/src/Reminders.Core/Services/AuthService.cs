@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Reminders.Core.Database;
@@ -6,8 +5,8 @@ using Reminders.Core.Dtos;
 using Reminders.Core.Exceptions;
 using Reminders.Core.Models;
 using Reminders.Core.Repositories;
+using Reminders.Core.Security;
 using Reminders.Core.Validation;
-using PasswordHasher = Reminders.Core.Security.PasswordHasher;
 
 namespace Reminders.Core.Services;
 
@@ -85,7 +84,7 @@ public class AuthService
             }
         }
 
-        return CreateUserResponse(user);
+        return UserResponse.FromUser(user);
     }
 
     public async Task<UserResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
@@ -103,12 +102,10 @@ public class AuthService
         if (user is null || user.DeactivatedAt.HasValue)
             throw new UnauthorizedException();
 
-        var verificationResult = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, normalizedRequest.Password);
-        if (verificationResult is not (PasswordVerificationResult.Success
-            or PasswordVerificationResult.SuccessRehashNeeded))
+        if (!passwordHasher.VerifyPassword(user, normalizedRequest.Password))
             throw new UnauthorizedException();
 
-        return CreateUserResponse(user);
+        return UserResponse.FromUser(user);
     }
 
     private static string NormalizeEmail(string? email)
@@ -119,11 +116,6 @@ public class AuthService
         return email
             ?.Trim()
             .ToLowerInvariant() ?? string.Empty;
-    }
-
-    private static UserResponse CreateUserResponse(User user)
-    {
-        return new UserResponse { Id = user.Id, Email = user.Email };
     }
 
     private static ConflictException CreateEmailConflict(Exception? innerException = null)

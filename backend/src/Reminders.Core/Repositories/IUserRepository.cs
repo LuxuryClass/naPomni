@@ -11,4 +11,6 @@ public interface IUserRepository
     void Add(User user);
 
     void DiscardPendingAdd(User user);
+
+    void DiscardPendingUpdate(User user);
 }

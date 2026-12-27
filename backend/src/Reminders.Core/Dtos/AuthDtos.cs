@@ -27,9 +27,3 @@ public class LoginRequest
     [MaxLength(ValidationLimits.PasswordMaxLength)]
     public string Password { get; set; } = null!;
 }
-
-public class UserResponse
-{
-    public Guid Id { get; set; }
-    public string Email { get; set; } = null!;
-}

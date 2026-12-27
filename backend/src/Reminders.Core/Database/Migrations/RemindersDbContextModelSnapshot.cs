@@ -370,8 +370,14 @@ namespace Reminders.Core.Database.Migrations
                         .HasColumnName("created_at");
 
                     b.Property<DateTime?>("DeactivatedAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deactivated_at");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("display_name");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -380,6 +386,7 @@ namespace Reminders.Core.Database.Migrations
                         .HasColumnName("email");
 
                     b.Property<string>("PasswordHash")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("password_hash");

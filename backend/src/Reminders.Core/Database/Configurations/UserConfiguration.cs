@@ -17,6 +17,16 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.Email)
             .HasMaxLength(ValidationLimits.EmailMaxLength);
 
+        builder.Property(user => user.DisplayName)
+            .HasMaxLength(ValidationLimits.DisplayNameMaxLength);
+
+        // Не перезаписываем пароль, если его уже сменили в другом запросе.
+        builder.Property(user => user.PasswordHash)
+            .IsConcurrencyToken();
+
+        builder.Property(user => user.DeactivatedAt)
+            .IsConcurrencyToken();
+
         builder.HasIndex(user => user.Email)
             .IsUnique();
     }

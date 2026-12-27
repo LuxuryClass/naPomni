@@ -38,4 +38,11 @@ public class UserRepository : IUserRepository
         if (entry.State == EntityState.Added)
             entry.State = EntityState.Detached;
     }
+
+    public void DiscardPendingUpdate(User user)
+    {
+        var entry = dbContext.Entry(user);
+        if (entry.State == EntityState.Modified)
+            entry.State = EntityState.Detached;
+    }
 }
