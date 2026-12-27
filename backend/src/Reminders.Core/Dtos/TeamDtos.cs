@@ -4,17 +4,34 @@ using Reminders.Core.Validation;
 
 namespace Reminders.Core.Dtos;
 
-public class TeamCreateRequest
+public abstract class TeamSettingsRequest
 {
-    [Required]
-    [MaxLength(ValidationLimits.TeamNameMaxLength)]        
-    public string Name { get; set; } = null!;
+    [Required(ErrorMessage = "Укажите название команды.")]
+    [MaxLength(ValidationLimits.TeamNameMaxLength, ErrorMessage = "Название команды должно содержать до {1} символов.")]
+    public string Name
+    {
+        get;
+        set => field = value?.Trim() ?? string.Empty;
+    } = string.Empty;
+
+    [MinLength(1, ErrorMessage = "Для сброса цвета передайте null.")]
+    [RegularExpression("#[0-9A-Fa-f]{6}", ErrorMessage = "Укажите цвет в формате #RRGGBB.")]
+    public string? Color { get; set; }
+
+    [AllowedValues(null, "rocket", "code", "star", "briefcase", "heart", ErrorMessage = "Неизвестная иконка команды.")]
+    public string? Icon { get; set; }
 }
+
+public class TeamCreateRequest : TeamSettingsRequest { }
+
+public class TeamUpdateRequest : TeamSettingsRequest { }
 
 public class TeamResponse
 {
     public Guid TeamId { get; set; }
     public string Name { get; set; } = null!;
+    public string? Color { get; set; }
+    public string? Icon { get; set; }
     public MemberRole Role { get; set; }
 }
 
@@ -22,6 +39,7 @@ public class TeamMemberResponse
 {
     public Guid UserId { get; set; }
     public string Email { get; set; } = null!;
+    public string? DisplayName { get; set; }
     public MemberRole Role { get; set; }
 }
 

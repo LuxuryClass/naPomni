@@ -65,6 +65,15 @@ public class TeamRepository : ITeamRepository
             cancellationToken);
     }
 
+    public async Task UpdateSettingsAsync(Team team, CancellationToken cancellationToken)
+    {
+        await dbContext.Teams.Where(entity => entity.Id == team.Id)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(entity => entity.Name, team.Name)
+                .SetProperty(entity => entity.Color, team.Color)
+                .SetProperty(entity => entity.Icon, team.Icon), cancellationToken);
+    }
+
     public async Task DeleteAsync(Guid teamId, CancellationToken cancellationToken)
     {
         await dbContext.Teams.Where(team => team.Id == teamId).ExecuteDeleteAsync(cancellationToken);

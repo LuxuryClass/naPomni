@@ -14,6 +14,7 @@ public interface ITeamRepository
 
     Task<IReadOnlyList<TeamMember>> ListMembersAsync(Guid teamId, CancellationToken cancellationToken);
     Task<bool> HasOtherActiveAdministratorAsync(Guid teamId, Guid userId, CancellationToken cancellationToken);
+    Task UpdateSettingsAsync(Team team, CancellationToken cancellationToken);
     Task SetInviteAsync(Guid teamId, string tokenHash, DateTime expiresAt, CancellationToken cancellationToken);
     Task SetMemberRoleAsync(Guid teamId, Guid userId, MemberRole role, CancellationToken cancellationToken);
     Task RemoveMemberAsync(Guid teamId, Guid userId, CancellationToken cancellationToken);

@@ -39,20 +39,14 @@ public sealed class TeamService
     public async Task<TeamResponse> CreateAsync(Guid userId, TeamCreateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var name = request.Name?.Trim();
-        if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl))
-            throw new ValidationException("Укажите название команды без управляющих символов.");
-
-        if (name.Length > ValidationLimits.TeamNameMaxLength)
-            throw new ValidationException($"Название команды должно содержать до {ValidationLimits.TeamNameMaxLength} символов.");
-
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var team = new Team
         {
             Id = Guid.NewGuid(),
-            Name = name,
             CreatedAt = utcNow
         };
+        ApplySettings(team, request);
+
         var administrator = new TeamMember
         {
             TeamId = team.Id,
@@ -66,6 +60,25 @@ public sealed class TeamService
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return ToResponse(team, administrator.Role);
+    }
+
+    public async Task<TeamResponse> UpdateAsync(
+        Guid userId,
+        Guid teamId,
+        TeamUpdateRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        var team = await LockTeamAsync(teamId, cancellationToken);
+        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
+
+        ApplySettings(team, request);
+        await teamRepository.UpdateSettingsAsync(team, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return ToResponse(team, MemberRole.Admin);
     }
 
     public async Task<IReadOnlyList<TeamResponse>> ListAsync(Guid userId, CancellationToken cancellationToken)
@@ -93,6 +106,7 @@ public sealed class TeamService
         {
             UserId = member.UserId,
             Email = member.User.Email,
+            DisplayName = member.User.DisplayName,
             Role = member.Role
         }).ToArray();
     }
@@ -207,9 +221,9 @@ public sealed class TeamService
         }
     }
 
-    private async Task LockTeamAsync(Guid teamId, CancellationToken cancellationToken)
+    private async Task<Team> LockTeamAsync(Guid teamId, CancellationToken cancellationToken)
     {
-        _ = await teamRepository.FindByIdForUpdateAsync(teamId, cancellationToken)
+        return await teamRepository.FindByIdForUpdateAsync(teamId, cancellationToken)
             ?? throw new NotFoundException(TeamNotFoundMessage);
     }
 
@@ -230,8 +244,26 @@ public sealed class TeamService
         }
     }
 
+    private static void ApplySettings(Team team, TeamSettingsRequest request)
+    {
+        RequestValidator.Validate(request);
+        if (request.Name.Any(char.IsControl))
+            throw new ValidationException("Укажите название команды без управляющих символов.");
+
+        team.Name = request.Name;
+        team.Color = request.Color;
+        team.Icon = request.Icon;
+    }
+
     private static TeamResponse ToResponse(Team team, MemberRole role)
     {
-        return new TeamResponse { TeamId = team.Id, Name = team.Name, Role = role };
+        return new TeamResponse
+        {
+            TeamId = team.Id,
+            Name = team.Name,
+            Color = team.Color,
+            Icon = team.Icon,
+            Role = role
+        };
     }
 }

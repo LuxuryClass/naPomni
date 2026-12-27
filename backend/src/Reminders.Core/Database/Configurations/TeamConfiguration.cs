@@ -16,5 +16,11 @@ public class TeamConfiguration : IEntityTypeConfiguration<Team>
 
         builder.Property(team => team.Name)
             .HasMaxLength(ValidationLimits.TeamNameMaxLength);
+
+        builder.Property(team => team.Color)
+            .HasMaxLength(ValidationLimits.TeamColorLength);
+
+        builder.Property(team => team.Icon)
+            .HasMaxLength(ValidationLimits.TeamIconMaxLength);
     }
 }
