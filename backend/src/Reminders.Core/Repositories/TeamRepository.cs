@@ -21,6 +21,13 @@ public class TeamRepository : ITeamRepository
             .SingleOrDefaultAsync(team => team.Id == teamId, cancellationToken);
     }
 
+    public async Task<Team?> FindByInviteHashAsync(string tokenHash, CancellationToken cancellationToken)
+    {
+        return await dbContext.Teams
+            .AsNoTracking()
+            .SingleOrDefaultAsync(team => team.InviteTokenHash == tokenHash, cancellationToken);
+    }
+
     public async Task<Team?> FindByIdForUpdateAsync(Guid teamId, CancellationToken cancellationToken)
     {
         // После ожидания блокировки нужны свежие данные команды из БД.
@@ -79,12 +86,27 @@ public class TeamRepository : ITeamRepository
         await dbContext.Teams.Where(team => team.Id == teamId).ExecuteDeleteAsync(cancellationToken);
     }
 
-    public async Task SetInviteAsync(Guid teamId, string tokenHash, DateTime expiresAt, CancellationToken cancellationToken)
+    public async Task SetInviteAsync(
+        Guid teamId,
+        string tokenHash,
+        string protectedToken,
+        DateTime expiresAt,
+        CancellationToken cancellationToken)
     {
         await dbContext.Teams.Where(team => team.Id == teamId)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(team => team.InviteTokenHash, tokenHash)
+                .SetProperty(team => team.ProtectedInviteToken, protectedToken)
                 .SetProperty(team => team.InviteExpiresAt, expiresAt), cancellationToken);
+    }
+
+    public async Task ClearInviteAsync(Guid teamId, CancellationToken cancellationToken)
+    {
+        await dbContext.Teams.Where(team => team.Id == teamId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(team => team.InviteTokenHash, (string?)null)
+                .SetProperty(team => team.ProtectedInviteToken, (string?)null)
+                .SetProperty(team => team.InviteExpiresAt, (DateTime?)null), cancellationToken);
     }
 
     public async Task SetMemberRoleAsync(Guid teamId, Guid userId, MemberRole role, CancellationToken cancellationToken)

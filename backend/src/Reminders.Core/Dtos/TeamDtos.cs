@@ -43,6 +43,14 @@ public class TeamMemberResponse
     public MemberRole Role { get; set; }
 }
 
+public class TeamInvitePreviewResponse
+{
+    public Guid TeamId { get; set; }
+    public string Name { get; set; } = null!;
+    public string? Color { get; set; }
+    public string? Icon { get; set; }
+}
+
 public class TeamInviteResponse
 {
     public Guid TeamId { get; set; }

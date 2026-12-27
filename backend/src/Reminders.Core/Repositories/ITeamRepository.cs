@@ -7,6 +7,7 @@ public interface ITeamRepository
 {
     Task<Team?> FindByIdAsync(Guid teamId, CancellationToken cancellationToken);
     Task<Team?> FindByIdForUpdateAsync(Guid teamId, CancellationToken cancellationToken);
+    Task<Team?> FindByInviteHashAsync(string tokenHash, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<TeamMember>> ListMembershipsByUserIdAsync(Guid userId, CancellationToken cancellationToken);
 
@@ -15,7 +16,13 @@ public interface ITeamRepository
     Task<IReadOnlyList<TeamMember>> ListMembersAsync(Guid teamId, CancellationToken cancellationToken);
     Task<bool> HasOtherActiveAdministratorAsync(Guid teamId, Guid userId, CancellationToken cancellationToken);
     Task UpdateSettingsAsync(Team team, CancellationToken cancellationToken);
-    Task SetInviteAsync(Guid teamId, string tokenHash, DateTime expiresAt, CancellationToken cancellationToken);
+    Task SetInviteAsync(
+        Guid teamId,
+        string tokenHash,
+        string protectedToken,
+        DateTime expiresAt,
+        CancellationToken cancellationToken);
+    Task ClearInviteAsync(Guid teamId, CancellationToken cancellationToken);
     Task SetMemberRoleAsync(Guid teamId, Guid userId, MemberRole role, CancellationToken cancellationToken);
     Task RemoveMemberAsync(Guid teamId, Guid userId, CancellationToken cancellationToken);
     Task DeleteAsync(Guid teamId, CancellationToken cancellationToken);

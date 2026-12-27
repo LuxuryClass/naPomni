@@ -1,9 +1,11 @@
+using System.Security.Cryptography;
 using Npgsql;
 using Reminders.Core.Database;
 using Reminders.Core.Dtos;
 using Reminders.Core.Exceptions;
 using Reminders.Core.Models;
 using Reminders.Core.Repositories;
+using Reminders.Core.Security;
 using Reminders.Core.Utils;
 using Reminders.Core.Validation;
 
@@ -20,10 +22,14 @@ public sealed class TeamService
     private readonly TeamAccess teamAccess;
     private readonly ITransactionalUnitOfWork unitOfWork;
     private readonly TimeProvider timeProvider;
+    private readonly SecretProtector? secretProtector;
 
     public TeamService(
-        ITeamRepository teamRepository, TeamAccess teamAccess,
-        ITransactionalUnitOfWork unitOfWork, TimeProvider timeProvider)
+        ITeamRepository teamRepository,
+        TeamAccess teamAccess,
+        ITransactionalUnitOfWork unitOfWork,
+        TimeProvider timeProvider,
+        SecretProtector? secretProtector = null)
     {
         ArgumentNullException.ThrowIfNull(teamRepository);
         ArgumentNullException.ThrowIfNull(teamAccess);
@@ -34,6 +40,7 @@ public sealed class TeamService
         this.teamAccess = teamAccess;
         this.unitOfWork = unitOfWork;
         this.timeProvider = timeProvider;
+        this.secretProtector = secretProtector;
     }
 
     public async Task<TeamResponse> CreateAsync(Guid userId, TeamCreateRequest request, CancellationToken cancellationToken)
@@ -118,28 +125,89 @@ public sealed class TeamService
         await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
 
         var token = SecretTokens.Generate();
+        var protectedToken = RequireProtector().Protect(teamId, token);
         var expiresAt = timeProvider.GetUtcNow().UtcDateTime.AddDays(InviteLifetimeDays);
-        await teamRepository.SetInviteAsync(teamId, SecretTokens.Hash(token), expiresAt, cancellationToken);
+        await teamRepository.SetInviteAsync(
+            teamId,
+            SecretTokens.Hash(token),
+            protectedToken,
+            expiresAt,
+            cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new TeamInviteResponse { TeamId = teamId, Token = token, ExpiresAt = expiresAt };
     }
 
-    public async Task<TeamResponse> JoinAsync(
-        Guid userId, Guid teamId, string inviteToken, CancellationToken cancellationToken)
+    public async Task<TeamInviteResponse> GetInviteAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(inviteToken))
-            throw new NotFoundException(InvalidInviteMessage);
-
-        var tokenHash = SecretTokens.Hash(inviteToken);
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
-        var team = await teamRepository.FindByIdForUpdateAsync(teamId, cancellationToken);
+        var team = await LockTeamAsync(teamId, cancellationToken);
+        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
+
+        if (team.InviteExpiresAt is not DateTime expiresAt
+            || expiresAt <= timeProvider.GetUtcNow().UtcDateTime)
+            throw new NotFoundException("У команды нет действующего приглашения.");
+
+        if (string.IsNullOrWhiteSpace(team.ProtectedInviteToken))
+            throw InviteTokenUnavailable();
+
+        string token;
+        try
+        {
+            token = RequireProtector().Unprotect(teamId, team.ProtectedInviteToken);
+        }
+        catch (CryptographicException exception)
+        {
+            throw InviteTokenUnavailable(exception);
+        }
+
+        if (!string.Equals(SecretTokens.Hash(token), team.InviteTokenHash, StringComparison.Ordinal))
+            throw InviteTokenUnavailable();
+
+        await transaction.CommitAsync(cancellationToken);
+        return new TeamInviteResponse { TeamId = teamId, Token = token, ExpiresAt = expiresAt };
+    }
+
+    public async Task<TeamInvitePreviewResponse> GetInvitePreviewAsync(
+        string inviteToken,
+        CancellationToken cancellationToken)
+    {
+        var tokenHash = GetInviteHash(inviteToken);
+        var team = await teamRepository.FindByInviteHashAsync(tokenHash, cancellationToken)
+            ?? throw new NotFoundException(InvalidInviteMessage);
+        ValidateInvite(team, tokenHash, timeProvider.GetUtcNow().UtcDateTime);
+
+        return new TeamInvitePreviewResponse
+        {
+            TeamId = team.Id,
+            Name = team.Name,
+            Color = team.Color,
+            Icon = team.Icon
+        };
+    }
+
+    public async Task RevokeInviteAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await LockTeamAsync(teamId, cancellationToken);
+        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
+
+        await teamRepository.ClearInviteAsync(teamId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<TeamResponse> JoinAsync(
+        Guid userId,
+        Guid teamId,
+        string inviteToken,
+        CancellationToken cancellationToken)
+    {
+        var tokenHash = GetInviteHash(inviteToken);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        var team = await teamRepository.FindByIdForUpdateAsync(teamId, cancellationToken)
+            ?? throw new NotFoundException(InvalidInviteMessage);
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
-        if (team is null
-            || team.InviteExpiresAt is not DateTime expiresAt
-            || expiresAt <= utcNow
-            || !string.Equals(team.InviteTokenHash, tokenHash, StringComparison.Ordinal))
-            throw new NotFoundException(InvalidInviteMessage);
+        ValidateInvite(team, tokenHash, utcNow);
 
         var membership = await teamRepository.FindMemberAsync(teamId, userId, cancellationToken);
         if (membership is null)
@@ -219,6 +287,36 @@ public sealed class TeamService
                 "Команду нельзя удалить, пока в ней есть записи об отправках.",
                 exception);
         }
+    }
+
+    private static string GetInviteHash(string inviteToken)
+    {
+        if (string.IsNullOrWhiteSpace(inviteToken))
+            throw new NotFoundException(InvalidInviteMessage);
+
+        return SecretTokens.Hash(inviteToken);
+    }
+
+    private static void ValidateInvite(Team team, string tokenHash, DateTime utcNow)
+    {
+        if (team.InviteExpiresAt is not DateTime expiresAt
+            || expiresAt <= utcNow
+            || !string.Equals(team.InviteTokenHash, tokenHash, StringComparison.Ordinal))
+            throw new NotFoundException(InvalidInviteMessage);
+    }
+
+    private SecretProtector RequireProtector()
+    {
+        return secretProtector
+            ?? throw new InvalidOperationException("Для защиты приглашений задайте DataProtection__CertificateBase64.");
+    }
+
+    private static ConflictException InviteTokenUnavailable(Exception? exception = null)
+    {
+        return new ConflictException(
+            ErrorCodes.InviteTokenUnavailable,
+            "Не удалось восстановить ссылку. Создайте новое приглашение.",
+            exception);
     }
 
     private async Task<Team> LockTeamAsync(Guid teamId, CancellationToken cancellationToken)

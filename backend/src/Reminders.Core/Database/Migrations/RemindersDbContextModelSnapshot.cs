@@ -22,6 +22,29 @@ namespace Reminders.Core.Database.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FriendlyName")
+                        .HasColumnType("text")
+                        .HasColumnName("friendly_name");
+
+                    b.Property<string>("Xml")
+                        .HasColumnType("text")
+                        .HasColumnName("xml");
+
+                    b.HasKey("Id")
+                        .HasName("pk_data_protection_keys");
+
+                    b.ToTable("data_protection_keys", (string)null);
+                });
+
             modelBuilder.Entity("Reminders.Core.Models.ChannelBinding", b =>
                 {
                     b.Property<Guid>("Id")
@@ -313,12 +336,23 @@ namespace Reminders.Core.Database.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<string>("ProtectedInviteToken")
+                        .HasColumnType("text")
+                        .HasColumnName("protected_invite_token");
+
                     b.HasKey("Id")
                         .HasName("pk_teams");
+
+                    b.HasIndex("InviteTokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_teams_invite_token_hash")
+                        .HasFilter("invite_token_hash IS NOT NULL");
 
                     b.ToTable("teams", null, t =>
                         {
                             t.HasCheckConstraint("ck_teams_invite_fields_together", "(invite_token_hash IS NULL) = (invite_expires_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_teams_protected_invite_requires_hash", "protected_invite_token IS NULL OR invite_token_hash IS NOT NULL");
                         });
                 });
 

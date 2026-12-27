@@ -5,10 +5,6 @@
     Не зависит от ASP.NET целиком: Worker остаётся лёгким и запускается на runtime-образе без ASP.NET.
   -->
 
-  <ItemGroup>
-    <Compile Remove="Security\SecretProtector.cs" />
-  </ItemGroup>
-
   <ItemGroup Label="Database">
     <!-- EF Core + PostgreSQL; uint Version маппится на системный столбец xmin через IsRowVersion() -->
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
@@ -17,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Security">
-    <!-- SecretProtector (шифрование токенов ботов) + хранение ключей в таблице data_protection_keys -->
+    <!-- Защита приглашений и хранение ключей в PostgreSQL -->
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
     <!-- PasswordHasher<User>: PBKDF2, формат с версией, поддержка перехеширования -->
     <PackageReference Include="Microsoft.Extensions.Identity.Core" />

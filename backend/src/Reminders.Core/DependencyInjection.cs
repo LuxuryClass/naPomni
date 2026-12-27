@@ -1,3 +1,5 @@
+using System.Security.Cryptography.X509Certificates;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,6 +26,7 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.AddContext(configuration);
+        services.AddInviteProtection(configuration);
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddScoped<IUserRepository, UserRepository>();
@@ -51,6 +54,37 @@ public static class DependencyInjection
         services.AddTelegram(configuration);
 
         return services;
+    }
+
+    private static void AddInviteProtection(this IServiceCollection services, IConfiguration configuration)
+    {
+        var certificateBase64 = configuration["DataProtection:CertificateBase64"];
+        if (string.IsNullOrWhiteSpace(certificateBase64))
+        {
+            // Worker и инструменты миграций не нуждаются в закрытом ключе API.
+            if (!string.Equals(configuration["Environment"], "Development", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            services.AddDataProtection().SetApplicationName("naPomni");
+        }
+        else
+        {
+            var certificate = X509CertificateLoader.LoadPkcs12(
+                Convert.FromBase64String(certificateBase64),
+                configuration["DataProtection:CertificatePassword"],
+                X509KeyStorageFlags.EphemeralKeySet);
+
+            using var privateKey = certificate.GetRSAPrivateKey();
+            if (privateKey is null)
+                throw new InvalidOperationException("Сертификат Data Protection должен содержать закрытый ключ RSA.");
+
+            services.AddDataProtection()
+                .SetApplicationName("naPomni")
+                .PersistKeysToDbContext<RemindersDbContext>()
+                .ProtectKeysWithCertificate(certificate);
+        }
+
+        services.AddSingleton<Security.SecretProtector>();
     }
 
     private static void AddContext(
