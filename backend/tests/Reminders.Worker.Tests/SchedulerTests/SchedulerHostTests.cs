@@ -29,7 +29,7 @@ public class SchedulerHostTests : IClassFixture<PostgresFixture>
         var now = DateTime.UtcNow;
         var earlierFireAt = now.Date.AddHours(now.Hour - 2);
         var laterFireAt = earlierFireAt.AddHours(1);
-        var (earlierId, laterId, targetIds) = await SeedRemindersAsync(
+        var (earlierId, laterId, activeTargetId) = await SeedRemindersAsync(
             earlierFireAt, laterFireAt, testCancellationToken
         );
 
@@ -57,14 +57,12 @@ public class SchedulerHostTests : IClassFixture<PostgresFixture>
             Assert.Equal(earlierFireAt.AddDays(1), reminders[earlierId].NextFireAt);
             Assert.Equal(0, reminders[laterId].NextOccurrenceNumber);
             Assert.Equal(laterFireAt, reminders[laterId].NextFireAt);
-            Assert.Equal(targetIds.Order(), deliveries.Select(delivery => delivery.TargetId).Order());
 
-            Assert.All(deliveries, delivery =>
-            {
-                Assert.Equal(earlierId, delivery.ReminderId);
-                Assert.Equal(earlierFireAt, delivery.ScheduledAt);
-                Assert.Equal(DeliveryStatus.Pending, delivery.Status);
-            });
+            var delivery = Assert.Single(deliveries);
+            Assert.Equal(activeTargetId, delivery.TargetId);
+            Assert.Equal(earlierId, delivery.ReminderId);
+            Assert.Equal(earlierFireAt, delivery.ScheduledAt);
+            Assert.Equal(DeliveryStatus.Pending, delivery.Status);
         }
         finally
         {
@@ -102,7 +100,7 @@ public class SchedulerHostTests : IClassFixture<PostgresFixture>
         return builder.Build();
     }
 
-    private async Task<(Guid EarlierId, Guid LaterId, Guid[] TargetIds)> SeedRemindersAsync(
+    private async Task<(Guid EarlierId, Guid LaterId, Guid ActiveTargetId)> SeedRemindersAsync(
         DateTime earlierFireAt,
         DateTime laterFireAt,
         CancellationToken cancellationToken)
@@ -123,17 +121,26 @@ public class SchedulerHostTests : IClassFixture<PostgresFixture>
             Name = "Команда для проверки запуска Worker",
             CreatedAt = createdAt
         };
-        var targets = new[] { "-201", "-202" }
-            .Select(address => new ChannelTarget
-            {
-                Id = Guid.NewGuid(),
-                TeamId = team.Id,
-                Type = ChannelType.Telegram,
-                Address = address,
-                Title = $"Тестовый чат {address}",
-                CreatedAt = createdAt
-            })
-            .ToArray();
+        var replacedAt = earlierFireAt.AddHours(-1);
+        var detachedTarget = new ChannelTarget
+        {
+            Id = Guid.NewGuid(),
+            TeamId = team.Id,
+            Type = ChannelType.Telegram,
+            Address = "-201",
+            Title = "Отвязанный чат",
+            CreatedAt = createdAt,
+            DetachedAt = replacedAt
+        };
+        var activeTarget = new ChannelTarget
+        {
+            Id = Guid.NewGuid(),
+            TeamId = team.Id,
+            Type = ChannelType.Telegram,
+            Address = "-202",
+            Title = "Активный чат",
+            CreatedAt = replacedAt
+        };
 
         Reminder CreateReminder(string title, DateTime scheduledAt)
         {
@@ -155,10 +162,9 @@ public class SchedulerHostTests : IClassFixture<PostgresFixture>
         var earlier = CreateReminder("Первое напоминание", earlierFireAt);
         var later = CreateReminder("Второе напоминание", laterFireAt);
 
-        dbContext.AddRange(author, team, earlier, later);
-        dbContext.ChannelTargets.AddRange(targets);
+        dbContext.AddRange(author, team, earlier, later, detachedTarget, activeTarget);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return (earlier.Id, later.Id, targets.Select(target => target.Id).ToArray());
+        return (earlier.Id, later.Id, activeTarget.Id);
     }
 }

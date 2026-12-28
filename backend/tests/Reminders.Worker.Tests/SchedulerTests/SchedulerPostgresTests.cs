@@ -25,7 +25,7 @@ public class SchedulerPostgresTests : IClassFixture<PostgresFixture>
     public async Task ConcurrentPassesScheduleTheSameOccurrenceOnlyOnce()
     {
         var testCancellationToken = TestContext.Current.CancellationToken;
-        var (reminderId, targetIds) = await SeedDueReminderAsync(testCancellationToken);
+        var (reminderId, targetId) = await SeedDueReminderAsync(testCancellationToken);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(testCancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
@@ -67,16 +67,14 @@ public class SchedulerPostgresTests : IClassFixture<PostgresFixture>
 
         Assert.Equal(1, reminder.NextOccurrenceNumber);
         Assert.Equal(ScheduledAt.AddDays(1), reminder.NextFireAt);
-        Assert.Equal(targetIds.Order(), deliveries.Select(item => item.TargetId).Order());
 
-        Assert.All(deliveries, delivery =>
-        {
-            Assert.Equal(DeliveryStatus.Pending, delivery.Status);
-            Assert.Equal(ScheduledAt, delivery.ScheduledAt);
-        });
+        var delivery = Assert.Single(deliveries);
+        Assert.Equal(targetId, delivery.TargetId);
+        Assert.Equal(DeliveryStatus.Pending, delivery.Status);
+        Assert.Equal(ScheduledAt, delivery.ScheduledAt);
     }
 
-    private async Task<(Guid ReminderId, Guid[] TargetIds)> SeedDueReminderAsync(CancellationToken cancellationToken)
+    private async Task<(Guid ReminderId, Guid TargetId)> SeedDueReminderAsync(CancellationToken cancellationToken)
     {
         await using var dbContext = fixture.CreateDbContext();
 
@@ -106,23 +104,20 @@ public class SchedulerPostgresTests : IClassFixture<PostgresFixture>
             NextFireAt = ScheduledAt,
             CreatedAt = author.CreatedAt
         };
-        var targets = new[] { "-101", "-102" }
-            .Select(address => new ChannelTarget
-            {
-                Id = Guid.NewGuid(),
-                TeamId = team.Id,
-                Type = ChannelType.Telegram,
-                Address = address,
-                Title = $"Тестовый чат {address}",
-                CreatedAt = author.CreatedAt
-            })
-            .ToArray();
+        var target = new ChannelTarget
+        {
+            Id = Guid.NewGuid(),
+            TeamId = team.Id,
+            Type = ChannelType.Telegram,
+            Address = "-101",
+            Title = "Чат команды",
+            CreatedAt = author.CreatedAt
+        };
 
-        dbContext.AddRange(author, team, reminder);
-        dbContext.ChannelTargets.AddRange(targets);
+        dbContext.AddRange(author, team, reminder, target);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return (reminder.Id, targets.Select(target => target.Id).ToArray());
+        return (reminder.Id, target.Id);
     }
 
     private static SchedulerService CreateScheduler(
