@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Npgsql;
 using Reminders.Core.Database;
 using Reminders.Core.Dtos;
 using Reminders.Core.Exceptions;
@@ -14,7 +13,6 @@ namespace Reminders.Core.Services;
 public sealed class TeamService
 {
     private const int InviteLifetimeDays = 7;
-    private const string DeliveryTargetForeignKey = "fk_deliveries_channel_targets_team_id_target_id";
     private const string TeamNotFoundMessage = "Команда не найдена.";
     private const string InvalidInviteMessage = "Ссылка-приглашение недействительна или срок её действия истёк.";
 
@@ -284,20 +282,8 @@ public sealed class TeamService
         await LockTeamAsync(teamId, cancellationToken);
         await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
 
-        try
-        {
-            await teamRepository.DeleteAsync(teamId, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch (PostgresException exception)
-            when (exception.SqlState is (PostgresErrorCodes.RestrictViolation or PostgresErrorCodes.ForeignKeyViolation)
-                && exception.ConstraintName == DeliveryTargetForeignKey)
-        {
-            throw new ConflictException(
-                ErrorCodes.TeamHasDeliveries,
-                "Команду нельзя удалить, пока в ней есть записи об отправках.",
-                exception);
-        }
+        await teamRepository.DeleteAsync(teamId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private static string GetInviteHash(string inviteToken)

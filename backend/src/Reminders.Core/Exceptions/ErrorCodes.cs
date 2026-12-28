@@ -16,7 +16,6 @@ public static class ErrorCodes
     public const string ChannelBindingConflict = "channel_binding_conflict";
     public const string ChannelDetached = "channel_detached";
     public const string TeamLastAdministrator = "team_last_administrator";
-    public const string TeamHasDeliveries = "team_has_deliveries";
     public const string InviteTokenUnavailable = "invite_token_unavailable";
     public const string DeliveryRetryConflict = "delivery_retry_conflict";
 }

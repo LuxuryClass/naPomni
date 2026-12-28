@@ -569,7 +569,7 @@ namespace Reminders.Core.Database.Migrations
                         .WithMany()
                         .HasForeignKey("TeamId", "TargetId")
                         .HasPrincipalKey("TeamId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_deliveries_channel_targets_team_id_target_id");
 

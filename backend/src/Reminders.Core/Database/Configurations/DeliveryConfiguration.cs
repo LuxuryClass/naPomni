@@ -30,6 +30,6 @@ public class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
             .WithMany()
             .HasForeignKey(delivery => new { delivery.TeamId, delivery.TargetId })
             .HasPrincipalKey(target => new { target.TeamId, target.Id })
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
