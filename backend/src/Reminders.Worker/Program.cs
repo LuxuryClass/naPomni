@@ -32,5 +32,17 @@ builder.Services.AddHostedService<DispatcherJob>(provider =>
     );
 });
 
+builder.Services.AddHostedService<TelegramReceiverJob>(provider =>
+{
+    var options = provider.GetRequiredService<IOptions<TelegramReceiverOptions>>().Value;
+
+    return new TelegramReceiverJob(
+        options.PollInterval,
+        provider.GetRequiredService<TimeProvider>(),
+        provider.GetRequiredService<ILogger<TelegramReceiverJob>>(),
+        provider.GetRequiredService<IServiceScopeFactory>()
+    );
+});
+
 var host = builder.Build();
 host.Run();
