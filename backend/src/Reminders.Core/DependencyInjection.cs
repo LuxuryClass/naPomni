@@ -48,9 +48,11 @@ public static class DependencyInjection
         services.AddScoped<TeamService>();
         services.AddScoped<ReminderService>();
         services.AddScoped<ChannelService>();
+        services.AddScoped<ChannelBindingService>();
         services.AddScoped<DeliveryService>();
         services.AddSchedulerServices(configuration);
         services.AddDispatcherServices(configuration);
+        services.AddTelegramReceiverServices(configuration);
         services.AddTelegram(configuration);
 
         return services;
@@ -121,6 +123,34 @@ public static class DependencyInjection
         services.TryAddSingleton<IChannelUpdatesReader, TelegramUpdatesReader>();
         services.TryAddScoped<IChannelConnector>(provider =>
             new TelegramConnector(provider.GetRequiredService<ITelegramBotClient>));
+    }
+
+    private static void AddTelegramReceiverServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.AddOptions<TelegramReceiverOptions>()
+            .Bind(configuration.GetSection(TelegramReceiverOptions.SectionName))
+        .Validate(
+            options => options.PollInterval > TimeSpan.Zero,
+            "TelegramReceiver:PollInterval должен быть больше нуля.")
+        .Validate(
+            options => options.OffsetExpiration > TimeSpan.Zero,
+            "TelegramReceiver:OffsetExpiration должен быть больше нуля.");
+
+        services.AddScoped<TelegramReceiverService>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<TelegramReceiverOptions>>().Value;
+
+            return new TelegramReceiverService(
+                provider.GetRequiredService<ITelegramBotStateRepository>(),
+                provider.GetRequiredService<IChannelUpdatesReader>(),
+                provider.GetRequiredService<ChannelBindingService>(),
+                provider.GetRequiredService<IUnitOfWork>(),
+                provider.GetRequiredService<TimeProvider>(),
+                options.OffsetExpiration
+            );
+        });
     }
 
     private static void AddSchedulerServices(
