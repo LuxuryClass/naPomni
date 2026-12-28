@@ -13,13 +13,13 @@ public sealed class ReminderService
 {
     private readonly IReminderRepository reminderRepository;
     private readonly TeamAccess teamAccess;
-    private readonly IUnitOfWork unitOfWork;
+    private readonly ITransactionalUnitOfWork unitOfWork;
     private readonly TimeProvider timeProvider;
 
     public ReminderService(
         IReminderRepository reminderRepository,
         TeamAccess teamAccess,
-        IUnitOfWork unitOfWork,
+        ITransactionalUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(reminderRepository);
@@ -118,16 +118,17 @@ public sealed class ReminderService
 
     public async Task DeleteAsync(
         Guid userId,
-        Guid teamId, 
-        Guid reminderId, 
+        Guid teamId,
+        Guid reminderId,
         CancellationToken cancellationToken)
     {
-        await teamAccess.RequireAdministratorAsync(
-            userId, teamId, "Удалить напоминание может только администратор команды.", cancellationToken);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await teamAccess.RequireMembershipForUpdateAsync(userId, teamId, cancellationToken);
 
         var reminder = await FindReminderAsync(teamId, reminderId, cancellationToken);
         reminderRepository.Remove(reminder);
         await SaveChangesAsync(reminder, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task<Reminder> FindReminderAsync(Guid teamId, Guid reminderId, CancellationToken cancellationToken)

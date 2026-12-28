@@ -20,14 +20,14 @@ public sealed class ChannelService
     private readonly IChannelRepository channelRepository;
     private readonly TeamAccess teamAccess;
     private readonly IChannelConnector channelConnector;
-    private readonly IUnitOfWork unitOfWork;
+    private readonly ITransactionalUnitOfWork unitOfWork;
     private readonly TimeProvider timeProvider;
 
     public ChannelService(
         IChannelRepository channelRepository,
         TeamAccess teamAccess,
         IChannelConnector channelConnector,
-        IUnitOfWork unitOfWork,
+        ITransactionalUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(channelRepository);
@@ -45,10 +45,15 @@ public sealed class ChannelService
 
     public async Task<ChannelBindingResponse> CreateBindingAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
-        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
 
         var code = SecretTokens.Generate();
         var link = await channelConnector.CreateBindingLinkAsync(code, cancellationToken);
+
+        // Пока Telegram отвечал, администратор мог потерять права.
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
+
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var binding = new ChannelBinding
         {
@@ -62,6 +67,7 @@ public sealed class ChannelService
 
         channelRepository.AddBinding(binding);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return new ChannelBindingResponse
         {
@@ -80,7 +86,8 @@ public sealed class ChannelService
 
     public async Task RemoveAsync(Guid userId, Guid teamId, Guid targetId, CancellationToken cancellationToken)
     {
-        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
 
         var target = await channelRepository.FindTargetAsync(teamId, targetId, cancellationToken)
             ?? throw new NotFoundException(ChannelNotFoundMessage);
@@ -110,6 +117,8 @@ public sealed class ChannelService
                 exception
             );
         }
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private static ChannelTargetResponse ToResponse(ChannelTarget target)
