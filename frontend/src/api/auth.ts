@@ -49,11 +49,18 @@ export function updateProfile(name: string, lastName: string) {
   localStorage.setItem(accountKey(session.email), JSON.stringify(updated));
 }
 
+export function getPasswordError(password: string) {
+  if (!password.trim()) return 'Введите пароль';
+  if (password.length < 8 || password.length > 100) return 'Пароль должен содержать от 8 до 100 символов.';
+  return '';
+}
+
 export async function authenticate(mode: 'login' | 'register', inputEmail: string, password: string) {
   const email = inputEmail.trim().toLowerCase();
   const key = accountKey(email);
   if (mode === 'register') {
-    if (password.length < 8 || password.length > 100) throw new Error('Пароль должен содержать от 8 до 100 символов.');
+    const error = getPasswordError(password);
+    if (error) throw new Error(error);
     const salt = crypto.randomUUID();
     const account: DemoAccount = { id: crypto.randomUUID(), salt, hash: await passwordHash(password, salt) };
     if (localStorage.getItem(key)) throw new Error('Эта почта уже зарегистрирована.');
@@ -70,4 +77,22 @@ export async function authenticate(mode: 'login' | 'register', inputEmail: strin
 
 export function logout() {
   sessionStorage.removeItem(sessionKey);
+}
+
+export async function changePassword(current: string, next: string): Promise<boolean> {
+  const session = currentAccount();
+  if (!session) throw new Error('Войдите в аккаунт.');
+  const error = getPasswordError(next);
+  if (error) throw new Error(error);
+  const { account, email } = session;
+  if (await passwordHash(current, account.salt) !== account.hash) return false;
+
+  const salt = crypto.randomUUID();
+  const hash = await passwordHash(next, salt);
+  const latest = currentAccount();
+  if (!latest || latest.account.id !== account.id || latest.account.hash !== account.hash) {
+    throw new Error('Данные аккаунта изменились. Попробуйте ещё раз.');
+  }
+  localStorage.setItem(accountKey(email), JSON.stringify({ ...latest.account, salt, hash }));
+  return true;
 }

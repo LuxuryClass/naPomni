@@ -8,6 +8,7 @@ import { useAppLayout } from '../../components/layout/AppLayout';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { ProfileForm } from './ProfileForm/ProfileForm';
+import { PasswordSection } from './PasswordSection/PasswordSection';
 import { AccountSection } from './AccountSection/AccountSection';
 import s from './SettingsPage.module.css';
 
@@ -60,6 +61,7 @@ export function SettingsPage() {
         {section === sections[0] && (
           <ThemeContext.Provider value={settingsTheme}>
             <ProfileForm draft={draft} onChange={setDraft} dirty={dirty} onCancel={reset} />
+            <PasswordSection />
             <AccountSection requestAction={requestAction} />
           </ThemeContext.Provider>
         )}
