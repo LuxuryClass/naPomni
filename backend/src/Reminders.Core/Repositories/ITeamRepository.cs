@@ -11,6 +11,10 @@ public interface ITeamRepository
 
     Task<IReadOnlyList<TeamMember>> ListMembershipsByUserIdAsync(Guid userId, CancellationToken cancellationToken);
 
+    Task LockUserTeamsAsync(Guid userId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<TeamDeactivationInfo>> ListForDeactivationAsync(Guid userId, CancellationToken cancellationToken);
+    Task RemoveMembershipsAsync(Guid userId, CancellationToken cancellationToken);
+
     Task<TeamMember?> FindMemberAsync(Guid teamId, Guid userId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<TeamMember>> ListMembersAsync(Guid teamId, CancellationToken cancellationToken);

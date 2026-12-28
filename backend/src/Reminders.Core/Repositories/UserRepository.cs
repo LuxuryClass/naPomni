@@ -20,6 +20,18 @@ public class UserRepository : IUserRepository
             .SingleOrDefaultAsync(user => user.Id == userId, cancellationToken);
     }
 
+    public Task<User?> FindActiveByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return dbContext.Users
+            .FromSql($"""
+                SELECT * FROM users
+                WHERE id = {userId} AND deactivated_at IS NULL
+                FOR NO KEY UPDATE
+                """)
+            .AsTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<User?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken)
     {
         return await dbContext.Users

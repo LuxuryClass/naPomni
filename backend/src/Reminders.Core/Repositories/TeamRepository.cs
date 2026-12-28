@@ -40,23 +40,72 @@ public class TeamRepository : ITeamRepository
     {
         return await dbContext.TeamMembers
             .AsNoTracking()
-            .Where(member => member.UserId == userId)
+            .Where(member => member.UserId == userId && member.User.DeactivatedAt == null)
             .Include(member => member.Team)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task LockUserTeamsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await dbContext.Database.SqlQuery<Guid>($"""
+            SELECT t.id AS "Value"
+            FROM teams AS t
+            JOIN team_members AS m ON m.team_id = t.id
+            WHERE m.user_id = {userId}
+            ORDER BY t.id
+            FOR UPDATE OF t
+            """).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<TeamDeactivationInfo>> ListForDeactivationAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var others = dbContext.TeamMembers
+            .Where(member => member.UserId != userId && member.User.DeactivatedAt == null);
+
+        return await dbContext.TeamMembers
+            .AsNoTracking()
+            .Where(member => member.UserId == userId)
+            .OrderBy(member => member.TeamId)
+            .Select(member => new TeamDeactivationInfo
+            {
+                TeamId = member.TeamId,
+                TeamName = member.Team.Name,
+                Role = member.Role,
+                HasOtherActiveAdministrator = others.Any(other => other.TeamId == member.TeamId
+                    && other.Role == MemberRole.Admin),
+                EarliestOtherActiveMember = others
+                    .Where(other => other.TeamId == member.TeamId)
+                    .OrderBy(other => other.JoinedAt)
+                    .ThenBy(other => other.UserId)
+                    .Select(other => other.User)
+                    .FirstOrDefault()
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task RemoveMembershipsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await dbContext.TeamMembers
+            .Where(member => member.UserId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     public async Task<TeamMember?> FindMemberAsync(Guid teamId, Guid userId, CancellationToken cancellationToken)
     {
         return await dbContext.TeamMembers
             .AsNoTracking()
-            .SingleOrDefaultAsync(member => member.TeamId == teamId && member.UserId == userId, cancellationToken);
+            .SingleOrDefaultAsync(member => member.TeamId == teamId
+                && member.UserId == userId
+                && member.User.DeactivatedAt == null, cancellationToken);
     }
 
     public async Task<IReadOnlyList<TeamMember>> ListMembersAsync(Guid teamId, CancellationToken cancellationToken)
     {
         return await dbContext.TeamMembers
             .AsNoTracking()
-            .Where(member => member.TeamId == teamId)
+            .Where(member => member.TeamId == teamId && member.User.DeactivatedAt == null)
             .Include(member => member.User)
             .ToListAsync(cancellationToken);
     }

@@ -6,6 +6,8 @@ public static class ErrorCodes
     public const string InvalidCredentials = "invalid_credentials";
     public const string InvalidCurrentPassword = "invalid_current_password";
     public const string UserUpdateConflict = "user_update_conflict";
+    public const string DeactivationBlocked = "deactivation_blocked";
+    public const string DeactivationPreviewChanged = "deactivation_preview_changed";
     public const string Forbidden = "forbidden";
     public const string NotFound = "not_found";
     public const string EmailAlreadyRegistered = "email_already_registered";

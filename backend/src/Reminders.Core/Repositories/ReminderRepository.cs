@@ -59,7 +59,8 @@ public sealed class ReminderRepository : IReminderRepository
 
         var reminders = dbContext.Reminders
             .Where(reminder => dbContext.TeamMembers.Any(member => member.TeamId == reminder.TeamId
-                && member.UserId == userId))
+                && member.UserId == userId
+                && member.User.DeactivatedAt == null))
             .Where(reminder => reminder.StartLocal <= end
                 && (reminder.StartLocal >= start || reminder.RepeatUnit != null));
 

@@ -6,6 +6,8 @@ public interface IUserRepository
 {
     Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken);
 
+    Task<User?> FindActiveByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken);
+
     Task<User?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken);
 
     void Add(User user);

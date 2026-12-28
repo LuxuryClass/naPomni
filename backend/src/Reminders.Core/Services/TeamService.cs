@@ -19,6 +19,7 @@ public sealed class TeamService
     private const string InvalidInviteMessage = "Ссылка-приглашение недействительна или срок её действия истёк.";
 
     private readonly ITeamRepository teamRepository;
+    private readonly IUserRepository userRepository;
     private readonly TeamAccess teamAccess;
     private readonly ITransactionalUnitOfWork unitOfWork;
     private readonly TimeProvider timeProvider;
@@ -26,17 +27,20 @@ public sealed class TeamService
 
     public TeamService(
         ITeamRepository teamRepository,
+        IUserRepository userRepository,
         TeamAccess teamAccess,
         ITransactionalUnitOfWork unitOfWork,
         TimeProvider timeProvider,
         SecretProtector? secretProtector = null)
     {
         ArgumentNullException.ThrowIfNull(teamRepository);
+        ArgumentNullException.ThrowIfNull(userRepository);
         ArgumentNullException.ThrowIfNull(teamAccess);
         ArgumentNullException.ThrowIfNull(unitOfWork);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         this.teamRepository = teamRepository;
+        this.userRepository = userRepository;
         this.teamAccess = teamAccess;
         this.unitOfWork = unitOfWork;
         this.timeProvider = timeProvider;
@@ -62,9 +66,12 @@ public sealed class TeamService
             JoinedAt = utcNow
         };
 
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await RequireActiveUserForUpdateAsync(userId, cancellationToken);
         teamRepository.Add(team);
         teamRepository.AddMember(administrator);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return ToResponse(team, administrator.Role);
     }
@@ -207,6 +214,7 @@ public sealed class TeamService
     {
         var tokenHash = GetInviteHash(inviteToken);
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await RequireActiveUserForUpdateAsync(userId, cancellationToken);
         var team = await teamRepository.FindByIdForUpdateAsync(teamId, cancellationToken)
             ?? throw new NotFoundException(InvalidInviteMessage);
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
@@ -320,6 +328,12 @@ public sealed class TeamService
             ErrorCodes.InviteTokenUnavailable,
             "Не удалось восстановить ссылку. Создайте новое приглашение.",
             exception);
+    }
+
+    private async Task RequireActiveUserForUpdateAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        _ = await userRepository.FindActiveByIdForUpdateAsync(userId, cancellationToken)
+            ?? throw new ForbiddenException("Аккаунт недоступен.");
     }
 
     private async Task<Team> LockTeamAsync(Guid teamId, CancellationToken cancellationToken)
