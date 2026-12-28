@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { generatePath, Link, Outlet, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { Toast } from '@skbkontur/react-ui';
 import { useTeams } from '../../hooks/useTeams';
@@ -37,16 +37,10 @@ export function AppLayout() {
   const { teams, createTeam, updateTeam } = useTeams(user);
   const reminders = useReminders();
   const [creatingTeam, setCreatingTeam] = useState(false);
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const toast = useRef<Toast>(null);
   const [query, setQuery] = useState('');
   const [view, setView] = useState<ReminderView>('active');
-  const show = (text: string) => setToast({ id: Date.now(), text });
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 4000);
-    return () => clearTimeout(timer);
-  }, [toast]);
+  const show = (text: string) => toast.current?.push(text, { showTime: 4000 });
 
   const reminderCountsByTeam = useMemo(() => {
     const counts = new Map<string, number>();
@@ -82,11 +76,7 @@ export function AppLayout() {
           }}
         />
       )}
-      {toast && (
-        <Toast key={toast.id} onClose={() => setToast(null)}>
-          {toast.text}
-        </Toast>
-      )}
+      <Toast ref={toast} />
     </div>
   );
 }

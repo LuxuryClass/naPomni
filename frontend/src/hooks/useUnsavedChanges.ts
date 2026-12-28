@@ -1,35 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 
 export function useUnsavedChanges(dirty: boolean, onClose: () => void, saving = false) {
-  const [confirmExit, setConfirmExit] = useState(false);
+  const [pending, setPending] = useState<(() => void) | null>(null);
   const blocker = useBlocker(dirty);
+  const warn = useCallback((event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = true;
+  }, []);
 
   useEffect(() => {
     if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = true;
-    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, warn]);
 
-  function requestClose() {
+  function requestAction(action: () => void) {
     if (saving) return;
-    if (dirty) setConfirmExit(true);
-    else onClose();
+    if (dirty) setPending(() => action);
+    else action();
   }
 
   function stay() {
-    setConfirmExit(false);
+    setPending(null);
     if (blocker.state === 'blocked') blocker.reset();
   }
 
   function leave() {
-    if (blocker.state === 'blocked') blocker.proceed();
-    onClose();
+    window.removeEventListener('beforeunload', warn);
+    setPending(null);
+    if (blocker.state === 'blocked') {
+      blocker.proceed();
+      onClose();
+    } else {
+      pending?.();
+    }
   }
 
-  return { confirmExit: confirmExit || blocker.state === 'blocked', requestClose, stay, leave };
+  const requestClose = () => requestAction(onClose);
+  return { confirmExit: pending !== null || blocker.state === 'blocked', requestAction, requestClose, stay, leave };
 }

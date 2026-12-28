@@ -1,9 +1,9 @@
 .settings {
   display: grid;
-  grid-template-columns: clamp(240px, 16.67vw, 320px) minmax(0, 1fr);
-  gap: clamp(32px, 3.75vw, 72px);
-  margin: 36px 0 0;
-  min-height: calc(100% - 112px);
+  grid-template-columns: clamp(240px, 16.5vw, 317px) minmax(0, 808px);
+  gap: clamp(32px, 3.85vw, 74px);
+  margin: 38px 0 0;
+  padding-bottom: 12px;
 }
 
 .settings h1,
@@ -16,18 +16,16 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-right: clamp(16px, 2.08vw, 40px);
+  padding-right: clamp(16px, 2.2vw, 42px);
   border-right: 1px solid var(--rail);
 }
 
-.menu h1 {
-  margin-bottom: 12px;
-}
+.menu h1 { margin-bottom: 14px; }
 
 .menu button {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 30px;
   padding: 0 16px;
   height: 68px;
   flex-shrink: 0;
@@ -40,10 +38,7 @@
   cursor: pointer;
 }
 
-.menu button:hover {
-  background: var(--rail);
-}
-
+.menu button:hover { background: var(--rail); }
 .menu button[aria-current] {
   background: #e8f3ff;
   color: var(--accent);
@@ -51,66 +46,62 @@
 
 .content {
   min-width: 0;
-  padding: 36px clamp(0px, 2vw, 40px) 36px 0;
-}
-
-.content h2 {
-  margin-bottom: 32px;
-}
-
-.form {
-  max-width: 916px;
-  margin: 68px auto 0;
-}
-
-.form > span {
-  margin: 0 auto 70px;
-}
-
-.field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  margin-bottom: 28px;
+  padding: 28px 0 12px;
   font-size: 20px;
   line-height: 26px;
 }
 
-.actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 268px));
-  justify-content: end;
-  gap: clamp(16px, 2.6vw, 52px);
-  margin-top: 76px;
+.section {
+  margin-top: 31px;
+  padding-top: 28px;
+  border-top: 1px solid var(--rail);
 }
 
+.section h3 {
+  font-size: 22px;
+  line-height: 28px;
+  margin-bottom: 32px;
+}
+
+.row {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 157px;
+  align-items: center;
+}
+
+.row p, .hint {
+  color: #95989f;
+  font-size: 16px;
+  line-height: 20px;
+  margin-top: 6px;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.iconButton:hover { background: var(--hover); }
+
+.error { color: var(--urgent); font-size: 16px; line-height: 20px; }
+
+.warning { margin: 16px 0; font-size: 18px; }
+
 @media (max-width: 1100px) {
-  .settings {
-    display: block;
-  }
+  .settings { display: block; }
+  .menu { flex-flow: row wrap; padding: 0; border: none; }
+  .menu h1 { width: 100%; }
+  .menu button { height: 48px; gap: 8px; }
+}
 
-  .menu {
-    flex-direction: row;
-    flex-wrap: wrap;
-    padding: 0;
-    border: none;
-  }
-
-  .menu h1 {
-    width: 100%;
-  }
-
-  .menu button {
-    height: 48px;
-    gap: 8px;
-  }
-
-  .form,
-  .actions {
-    margin-top: 32px;
-  }
-
-  .form > span {
-    margin-bottom: 32px;
-  }
+@media (max-width: 850px) {
+  .row { grid-template-columns: minmax(0, 1fr); gap: 16px; justify-items: start; }
 }

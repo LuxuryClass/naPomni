@@ -4,7 +4,8 @@ import { teamInitials } from '../utils/teamInitials';
 export interface UserDto {
   id: string;
   email: string;
-  displayName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
 }
 
 export interface TeamDto {
@@ -19,8 +20,8 @@ export function mapUser(dto: UserDto): UserProfile {
   return {
     id: dto.id,
     email: dto.email,
-    name: dto.displayName?.trim() || dto.email,
-    lastName: '',
+    name: dto.firstName?.trim() || dto.email.split('@')[0],
+    lastName: dto.lastName?.trim() ?? '',
   };
 }
 
