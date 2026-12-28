@@ -7,5 +7,6 @@ namespace Reminders.Core.Models
         [Key]
         public int Id { get; set; }
         public long? UpdatesOffset { get; set; }
+        public DateTime? LastUpdateAt { get; set; }
     }
 }

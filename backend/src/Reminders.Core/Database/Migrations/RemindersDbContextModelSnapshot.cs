@@ -389,6 +389,10 @@ namespace Reminders.Core.Database.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("LastUpdateAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_update_at");
+
                     b.Property<long?>("UpdatesOffset")
                         .HasColumnType("bigint")
                         .HasColumnName("updates_offset");
