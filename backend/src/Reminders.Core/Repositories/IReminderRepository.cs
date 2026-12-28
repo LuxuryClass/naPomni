@@ -27,6 +27,12 @@ public interface IReminderRepository
         IReadOnlyCollection<(Guid ReminderId, DateOnly OccurrenceDate)> occurrences,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<ReminderCompletion>> ListCompletionsForRescheduleAsync(
+        Guid reminderId,
+        DateOnly fromDate,
+        DateOnly[] additionalDates,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Reminder>> ListByTeamIdAsync(Guid teamId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Reminder>> ListDueAsync(DateTime utcNow, int batchSize, CancellationToken cancellationToken);

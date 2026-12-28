@@ -31,7 +31,7 @@ public sealed class ReminderRepository : IReminderRepository
                 WHERE r.team_id = {teamId} AND r.id = {reminderId}
                 FOR UPDATE
                 """)
-            .AsNoTracking()
+            .AsTracking()
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -103,6 +103,19 @@ public sealed class ReminderRepository : IReminderRepository
                     AND c.occurrence_date = requested.occurrence_date
                 """)
             .AsNoTracking()
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ReminderCompletion>> ListCompletionsForRescheduleAsync(
+        Guid reminderId,
+        DateOnly fromDate,
+        DateOnly[] additionalDates,
+        CancellationToken cancellationToken)
+    {
+        return await dbContext.ReminderCompletions
+            .AsTracking()
+            .Where(completion => completion.ReminderId == reminderId
+                && (completion.OccurrenceDate >= fromDate || additionalDates.Contains(completion.OccurrenceDate)))
             .ToListAsync(cancellationToken);
     }
 
