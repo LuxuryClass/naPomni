@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Reminders.Core.Database;
 using Reminders.Core.Dtos;
 using Reminders.Core.Exceptions;
@@ -7,15 +5,14 @@ using Reminders.Core.Integrations;
 using Reminders.Core.Models;
 using Reminders.Core.Repositories;
 using Reminders.Core.Utils;
-using ChannelBinding = Reminders.Core.Models.ChannelBinding;
 
 namespace Reminders.Core.Services;
 
 public sealed class ChannelService
 {
     private const int BindingLifetimeHours = 1;
-    private const string DeliveryTargetForeignKey = "fk_deliveries_channel_targets_team_id_target_id";
     private const string ChannelNotFoundMessage = "Чат команды не найден.";
+    private const string BindingNotFoundMessage = "Попытка подключения чата не найдена.";
 
     private readonly IChannelRepository channelRepository;
     private readonly TeamAccess teamAccess;
@@ -43,7 +40,80 @@ public sealed class ChannelService
         this.timeProvider = timeProvider;
     }
 
-    public async Task<ChannelBindingResponse> CreateBindingAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
+    public Task<ChannelBindingResponse> CreateBindingAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
+    {
+        return StartBindingAsync(userId, teamId, null, ChannelBindingKind.Connect, cancellationToken);
+    }
+
+    public Task<ChannelBindingResponse> CreateReplacementAsync(
+        Guid userId,
+        Guid teamId,
+        Guid targetId,
+        CancellationToken cancellationToken)
+    {
+        return StartBindingAsync(userId, teamId, targetId, ChannelBindingKind.Replace, cancellationToken);
+    }
+
+    public Task<ChannelBindingResponse> CreateReconnectionAsync(
+        Guid userId,
+        Guid teamId,
+        Guid targetId,
+        CancellationToken cancellationToken)
+    {
+        return StartBindingAsync(userId, teamId, targetId, ChannelBindingKind.Reconnect, cancellationToken);
+    }
+
+    public async Task<ChannelBindingStatusResponse?> GetBindingStatusAsync(
+        Guid userId,
+        Guid teamId,
+        Guid? bindingId,
+        CancellationToken cancellationToken)
+    {
+        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
+        var binding = bindingId is Guid id
+            ? await channelRepository.FindBindingAsync(teamId, id, cancellationToken)
+            : await channelRepository.FindLatestBindingAsync(teamId, channelConnector.Type, cancellationToken);
+
+        if (binding is null)
+        {
+            if (bindingId.HasValue)
+                throw new NotFoundException(BindingNotFoundMessage);
+
+            return null;
+        }
+
+        return new ChannelBindingStatusResponse
+        {
+            BindingId = binding.Id,
+            Kind = binding.Kind,
+            TargetId = binding.TargetId,
+            Status = GetStatus(binding, timeProvider.GetUtcNow().UtcDateTime),
+            ExpiresAt = binding.ExpiresAt,
+            ErrorMessage = binding.FailureReason
+        };
+    }
+
+    public async Task CancelBindingAsync(Guid userId, Guid teamId, Guid bindingId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
+        var binding = await channelRepository.FindBindingAsync(teamId, bindingId, cancellationToken)
+            ?? throw new NotFoundException(BindingNotFoundMessage);
+
+        var cancelled = await channelRepository.CancelPendingBindingsAsync(
+            teamId, binding.Type, bindingId, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+        if (cancelled == 0 && binding.CancelledAt is null)
+            throw new ConflictException(ErrorCodes.ChannelBindingConflict, "Попытка подключения уже завершена.");
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task<ChannelBindingResponse> StartBindingAsync(
+        Guid userId,
+        Guid teamId,
+        Guid? targetId,
+        ChannelBindingKind kind,
+        CancellationToken cancellationToken)
     {
         await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
 
@@ -53,12 +123,27 @@ public sealed class ChannelService
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
 
+        var targets = await channelRepository.ListTargetsAsync(teamId, cancellationToken);
+        var current = targets.SingleOrDefault(target => target.Type == channelConnector.Type);
+        if (kind == ChannelBindingKind.Connect && current is not null)
+            throw new ConflictException(ErrorCodes.ChannelAlreadyConnected, "Чат уже подключён. Выберите замену чата.");
+
+        if (targetId.HasValue && current?.Id != targetId)
+            throw new NotFoundException(ChannelNotFoundMessage);
+
+        if (kind == ChannelBindingKind.Reconnect && current?.BrokenReason is null)
+            throw new ConflictException(ErrorCodes.ChannelBindingConflict, "Чат уже доступен.");
+
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        await channelRepository.CancelPendingBindingsAsync(teamId, channelConnector.Type, null, utcNow, cancellationToken);
+
         var binding = new ChannelBinding
         {
             Id = Guid.NewGuid(),
             TeamId = teamId,
             Type = channelConnector.Type,
+            Kind = kind,
+            TargetId = targetId,
             CodeHash = SecretTokens.Hash(code),
             CreatedAt = utcNow,
             ExpiresAt = utcNow.AddHours(BindingLifetimeHours)
@@ -70,6 +155,8 @@ public sealed class ChannelService
 
         return new ChannelBindingResponse
         {
+            BindingId = binding.Id,
+            Kind = binding.Kind,
             Link = link.AbsoluteUri,
             ExpiresAt = binding.ExpiresAt
         };
@@ -91,33 +178,26 @@ public sealed class ChannelService
         var target = await channelRepository.FindTargetAsync(teamId, targetId, cancellationToken)
             ?? throw new NotFoundException(ChannelNotFoundMessage);
 
-        channelRepository.RemoveTarget(target);
-        try
-        {
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException exception)
-            when (exception.Entries.Count == 1
-                && ReferenceEquals(exception.Entries[0].Entity, target))
-        {
-            exception.Entries[0].State = EntityState.Detached;
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        if (!await channelRepository.DetachTargetAsync(teamId, targetId, utcNow, cancellationToken))
             throw new NotFoundException(ChannelNotFoundMessage);
-        }
-        catch (DbUpdateException exception)
-            when (exception.InnerException is PostgresException
-                { SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: DeliveryTargetForeignKey })
-        {
-            foreach (var entry in exception.Entries.Where(entry => ReferenceEquals(entry.Entity, target)))
-                entry.State = EntityState.Unchanged;
 
-            throw new ConflictException(
-                ErrorCodes.ChannelHasDeliveries,
-                "Этот чат нельзя отвязать, пока с ним связаны записи об отправках.",
-                exception
-            );
-        }
-
+        await channelRepository.CancelPendingBindingsAsync(teamId, target.Type, null, utcNow, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    private static ChannelBindingStatus GetStatus(ChannelBinding binding, DateTime utcNow)
+    {
+        if (binding.UsedAt.HasValue)
+            return ChannelBindingStatus.Completed;
+
+        if (binding.CancelledAt.HasValue)
+            return ChannelBindingStatus.Cancelled;
+
+        if (binding.FailureReason is not null)
+            return ChannelBindingStatus.Failed;
+
+        return binding.ExpiresAt <= utcNow ? ChannelBindingStatus.Expired : ChannelBindingStatus.Pending;
     }
 
     private static ChannelTargetResponse ToResponse(ChannelTarget target)
@@ -127,6 +207,7 @@ public sealed class ChannelService
             ChannelTargetId = target.Id,
             Type = target.Type,
             Title = target.Title,
+            ChatLink = target.ChatLink,
             ErrorMessage = target.BrokenReason
         };
     }

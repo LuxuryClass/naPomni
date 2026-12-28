@@ -16,4 +16,5 @@ public sealed record ChannelBindingRequest(
     ChannelType Type,
     string Address,
     string Title,
-    string Code);
+    string Code,
+    string? ChatLink = null);

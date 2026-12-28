@@ -10,6 +10,8 @@ internal sealed class TelegramUpdatesReader : IChannelUpdatesReader
 {
     private const int PollTimeoutSeconds = 20;
     private const int MaxBindingCodeLength = 64;
+    private const long SupergroupIdOffset = 1_000_000_000_000;
+    private const long MinSupergroupId = -1_997_852_516_352;
 
     private readonly ITelegramBotClient botClient;
 
@@ -73,6 +75,23 @@ internal sealed class TelegramUpdatesReader : IChannelUpdatesReader
         var address = message.Chat.Id.ToString(CultureInfo.InvariantCulture);
         var title = string.IsNullOrWhiteSpace(message.Chat.Title) ? address : message.Chat.Title;
 
-        return new ChannelBindingRequest(ChannelType.Telegram, address, title, parts[1]);
+        return new ChannelBindingRequest(ChannelType.Telegram, address, title, parts[1], GetChatLink(message));
+    }
+
+    private static string? GetChatLink(Message message)
+    {
+        var chat = message.Chat;
+        if (chat.Username is { Length: > 0 } username
+            && username.All(character => char.IsAsciiLetterOrDigit(character) || character == '_'))
+            return $"https://t.me/{username}";
+
+        if (chat.Type != ChatType.Supergroup
+            || chat.Id < MinSupergroupId
+            || chat.Id >= -SupergroupIdOffset
+            || message.Id <= 0)
+            return null;
+
+        var channelId = -chat.Id - SupergroupIdOffset;
+        return FormattableString.Invariant($"https://t.me/c/{channelId}/{message.Id}");
     }
 }

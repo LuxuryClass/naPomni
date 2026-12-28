@@ -12,7 +12,9 @@ public static class ErrorCodes
     public const string NotFound = "not_found";
     public const string EmailAlreadyRegistered = "email_already_registered";
     public const string ReminderVersionConflict = "reminder_version_conflict";
-    public const string ChannelHasDeliveries = "channel_has_deliveries";
+    public const string ChannelAlreadyConnected = "channel_already_connected";
+    public const string ChannelBindingConflict = "channel_binding_conflict";
+    public const string ChannelDetached = "channel_detached";
     public const string TeamLastAdministrator = "team_last_administrator";
     public const string TeamHasDeliveries = "team_has_deliveries";
     public const string InviteTokenUnavailable = "invite_token_unavailable";

@@ -11,7 +11,9 @@ namespace Reminders.Core.Models
         public ChannelType Type { get; set; }
         public string Address { get; set; } = null!;
         public string Title { get; set; } = null!;
+        public string? ChatLink { get; set; }
         public string? BrokenReason { get; set; }
+        public DateTime? DetachedAt { get; set; }
         public DateTime CreatedAt { get; set; }
         public Team Team { get; set; } = null!;
     }

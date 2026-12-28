@@ -52,6 +52,11 @@ namespace Reminders.Core.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("CancelledAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
                     b.Property<string>("CodeHash")
                         .IsRequired()
                         .HasColumnType("text")
@@ -65,6 +70,19 @@ namespace Reminders.Core.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<string>("FailureReason")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
                     b.Property<Guid>("TeamId")
                         .HasColumnType("uuid")
                         .HasColumnName("team_id");
@@ -74,6 +92,7 @@ namespace Reminders.Core.Database.Migrations
                         .HasColumnName("type");
 
                     b.Property<DateTime?>("UsedAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("used_at");
 
@@ -84,12 +103,16 @@ namespace Reminders.Core.Database.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_channel_bindings_code_hash");
 
-                    b.HasIndex("TeamId")
-                        .HasDatabaseName("ix_channel_bindings_team_id");
+                    b.HasIndex("TeamId", "TargetId")
+                        .HasDatabaseName("ix_channel_bindings_team_id_target_id");
 
                     b.ToTable("channel_bindings", null, t =>
                         {
                             t.HasCheckConstraint("ck_channel_bindings_expires_at", "expires_at > created_at");
+
+                            t.HasCheckConstraint("ck_channel_bindings_kind", "(kind = 0 AND target_id IS NULL)\r\nOR (kind IN (1, 2) AND target_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_channel_bindings_result", "num_nonnulls(used_at, cancelled_at, failure_reason) <= 1");
 
                             t.HasCheckConstraint("ck_channel_bindings_used_at", "used_at IS NULL OR (used_at >= created_at AND used_at < expires_at)");
                         });
@@ -111,9 +134,17 @@ namespace Reminders.Core.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("broken_reason");
 
+                    b.Property<string>("ChatLink")
+                        .HasColumnType("text")
+                        .HasColumnName("chat_link");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DetachedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detached_at");
 
                     b.Property<Guid>("TeamId")
                         .HasColumnType("uuid")
@@ -134,9 +165,15 @@ namespace Reminders.Core.Database.Migrations
                     b.HasAlternateKey("TeamId", "Id")
                         .HasName("ak_channel_targets_team_id_id");
 
+                    b.HasIndex("TeamId", "Type")
+                        .IsUnique()
+                        .HasDatabaseName("ix_channel_targets_team_id_type")
+                        .HasFilter("detached_at IS NULL AND type = 0");
+
                     b.HasIndex("Type", "Address")
                         .IsUnique()
-                        .HasDatabaseName("ix_channel_targets_type_address");
+                        .HasDatabaseName("ix_channel_targets_type_address")
+                        .HasFilter("detached_at IS NULL");
 
                     b.ToTable("channel_targets", (string)null);
                 });
@@ -499,6 +536,13 @@ namespace Reminders.Core.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_channel_bindings_teams_team_id");
+
+                    b.HasOne("Reminders.Core.Models.ChannelTarget", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId", "TargetId")
+                        .HasPrincipalKey("TeamId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_channel_bindings_channel_targets_team_id_target_id");
                 });
 
             modelBuilder.Entity("Reminders.Core.Models.ChannelTarget", b =>

@@ -28,6 +28,22 @@ public enum ChannelType
     Telegram
 }
 
+public enum ChannelBindingKind
+{
+    Connect,
+    Replace,
+    Reconnect
+}
+
+public enum ChannelBindingStatus
+{
+    Pending,
+    Completed,
+    Cancelled,
+    Expired,
+    Failed
+}
+
 public enum MemberRole
 {
     Member,

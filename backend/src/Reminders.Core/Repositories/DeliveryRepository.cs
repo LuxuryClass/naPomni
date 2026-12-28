@@ -175,7 +175,10 @@ public class DeliveryRepository : IDeliveryRepository
             .Where(delivery => delivery.TeamId == teamId
                 && delivery.Id == deliveryId
                 && delivery.Status == DeliveryStatus.Failed
-                && delivery.Attempts == expectedAttempts)
+                && delivery.Attempts == expectedAttempts
+                && dbContext.ChannelTargets.Any(target => target.TeamId == delivery.TeamId
+                    && target.Id == delivery.TargetId
+                    && target.DetachedAt == null))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(delivery => delivery.Status, DeliveryStatus.Pending)
                 .SetProperty(delivery => delivery.NextAttemptAt, nextAttemptAtUtc), cancellationToken);

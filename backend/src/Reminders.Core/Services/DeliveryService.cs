@@ -41,8 +41,8 @@ public sealed class DeliveryService
         if (deliveries.Count == 0)
             return [];
 
-        var channels = await channelRepository.ListTargetsAsync(teamId, cancellationToken);
-        var channelTitles = channels.ToDictionary(channel => channel.Id, channel => channel.Title);
+        var targetIds = deliveries.Select(delivery => delivery.TargetId).Distinct().ToArray();
+        var channelTitles = await channelRepository.GetTargetTitlesAsync(teamId, targetIds, cancellationToken);
 
         return deliveries.Select(delivery => new DeliveryResponse
         {
@@ -72,6 +72,9 @@ public sealed class DeliveryService
             throw new ConflictException(
                 ErrorCodes.DeliveryRetryConflict, "Повторить можно только неудачную отправку.");
         }
+
+        if (await channelRepository.FindTargetAsync(teamId, delivery.TargetId, cancellationToken) is null)
+            throw new ConflictException(ErrorCodes.ChannelDetached, "Повтор невозможен. Чат отвязан от команды.");
 
         var queued = await deliveryRepository.TryRequeueFailedAsync(
             teamId, deliveryId, delivery.Attempts, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
