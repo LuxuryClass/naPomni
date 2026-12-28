@@ -27,7 +27,7 @@ npm run dev
 
    ```powershell
    $env:databaseUrl = 'Host=localhost;Port=5433;Database=reminders;Username=reminders;Password=reminders'
-   dotnet run --project backend/src/Reminders.Api --no-launch-profile --urls http://localhost:5000
+   dotnet run --project backend/src/Reminders.Api --no-launch-profile --urls http://localhost:49815
    ```
 
 3. В отдельном терминале задайте ту же строку подключения и запустите worker:
@@ -37,7 +37,9 @@ npm run dev
    dotnet run --project backend/src/Reminders.Worker
    ```
 
-API будет доступен на `http://localhost:5000` - этот адрес указан в настройках прокси Vite. Остановите API и worker с помощью `Ctrl+C`, а PostgreSQL - командой `docker compose -f deploy/docker-compose.yml down` из корня проекта. Данные базы сохраняются в Docker volume.
+Vite пересылает запросы фронтенда с префиксом `/api` на `http://localhost:49815`, убирая этот префикс. Например, запрос `/api/users/me` попадёт на `http://localhost:49815/users/me`.
+
+Остановите API и worker с помощью `Ctrl+C`, а PostgreSQL — командой `docker compose -f deploy/docker-compose.yml down` из корня проекта. Данные базы сохраняются в Docker volume.
 
 ## Состояние проекта
 Для демонстрационного входа достаточно запустить интерфейс на localhost. Нажмите «Создать аккаунт» и укажите почту и тестовый пароль от 8 до 100 символов. Демоаккаунт хранится в браузере, сессия действует в текущей вкладке. Выйти можно из «Настроек». 
