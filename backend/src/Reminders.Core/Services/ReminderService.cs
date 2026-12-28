@@ -434,7 +434,8 @@ public sealed class ReminderService
         response.ReminderId = reminder.Id;
         response.TeamId = reminder.TeamId;
         response.AuthorId = reminder.AuthorId;
-        response.AuthorDisplayName = details.AuthorDisplayName;
+        response.AuthorFirstName = details.AuthorFirstName;
+        response.AuthorLastName = details.AuthorLastName;
         response.AuthorEmail = details.AuthorEmail;
         response.Title = reminder.Title;
         response.Description = reminder.Description;

@@ -3,7 +3,8 @@
 internal static class ValidationLimits
 {
     public const int EmailMaxLength = 254;
-    public const int DisplayNameMaxLength = 100;
+    public const int FirstNameMaxLength = 100;
+    public const int LastNameMaxLength = 100;
 
     public const int PasswordMinLength = 8;
     public const int PasswordMaxLength = 100;

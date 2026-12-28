@@ -131,7 +131,8 @@ public sealed class ReminderRepository : IReminderRepository
                {
                    Reminder = reminder,
                    AuthorEmail = author.Email,
-                   AuthorDisplayName = author.DisplayName,
+                   AuthorFirstName = author.FirstName,
+                   AuthorLastName = author.LastName,
                    Completion = dbContext.ReminderCompletions
                        .FirstOrDefault(completion => completion.ReminderId == reminder.Id
                            && completion.OccurrenceDate == occurrenceDate),

@@ -104,7 +104,9 @@ public sealed class TeamService
     }
 
     public async Task<IReadOnlyList<TeamMemberResponse>> ListMembersAsync(
-        Guid userId, Guid teamId, CancellationToken cancellationToken)
+        Guid userId,
+        Guid teamId,
+        CancellationToken cancellationToken)
     {
         await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
@@ -113,7 +115,8 @@ public sealed class TeamService
         {
             UserId = member.UserId,
             Email = member.User.Email,
-            DisplayName = member.User.DisplayName,
+            FirstName = member.User.FirstName,
+            LastName = member.User.LastName,
             Role = member.Role
         }).ToArray();
     }

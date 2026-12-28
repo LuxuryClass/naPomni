@@ -6,8 +6,12 @@ namespace Reminders.Core.Dtos;
 
 public class UpdateProfileRequest
 {
-    [MaxLength(ValidationLimits.DisplayNameMaxLength)]
-    public required string? DisplayName { get; set; }
+    [Required(ErrorMessage = "Укажите имя.")]
+    [MaxLength(ValidationLimits.FirstNameMaxLength, ErrorMessage = "Имя должно содержать до {1} символов.")]
+    public string FirstName { get; set; } = null!;
+
+    [MaxLength(ValidationLimits.LastNameMaxLength, ErrorMessage = "Фамилия должна содержать до {1} символов.")]
+    public string? LastName { get; set; }
 }
 
 public class ChangePasswordRequest
@@ -26,10 +30,17 @@ public class UserResponse
 {
     public Guid Id { get; set; }
     public string Email { get; set; } = null!;
-    public string? DisplayName { get; set; }
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
 
     internal static UserResponse FromUser(User user)
     {
-        return new UserResponse { Id = user.Id, Email = user.Email, DisplayName = user.DisplayName };
+        return new UserResponse
+        {
+            Id = user.Id,
+            Email = user.Email,
+            FirstName = user.FirstName,
+            LastName = user.LastName
+        };
     }
 }
