@@ -50,7 +50,6 @@ public sealed class ChannelService
         var code = SecretTokens.Generate();
         var link = await channelConnector.CreateBindingLinkAsync(code, cancellationToken);
 
-        // Пока Telegram отвечал, администратор мог потерять права.
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
 

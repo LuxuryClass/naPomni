@@ -30,7 +30,6 @@ public class TeamRepository : ITeamRepository
 
     public async Task<Team?> FindByIdForUpdateAsync(Guid teamId, CancellationToken cancellationToken)
     {
-        // После ожидания блокировки нужны свежие данные команды из БД.
         return await dbContext.Teams
             .FromSql($"SELECT * FROM teams WHERE id = {teamId} FOR UPDATE")
             .AsNoTracking()

@@ -107,7 +107,6 @@ public class TelegramBotStateRepositoryTests : IClassFixture<PostgresFixture>
             .SingleAsync(cancellationToken);
         Assert.True(terminated);
 
-        // Даем Npgsql обнаружить обрыв на исходном соединении до попытки сохранения через EF
         if (firstConnection.State == ConnectionState.Open)
         {
             await using var probe = new NpgsqlCommand("SELECT 1", firstConnection);
@@ -122,7 +121,6 @@ public class TelegramBotStateRepositoryTests : IClassFixture<PostgresFixture>
         secondState.UpdatesOffset = newOffset;
         await secondUnitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Используем токен теста, чтобы отмена LockLostToken не скрыла повторное открытие соединения.
         firstState.UpdatesOffset = staleOffset;
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => firstUnitOfWork.SaveChangesAsync(cancellationToken));

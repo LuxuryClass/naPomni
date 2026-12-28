@@ -21,7 +21,6 @@ public sealed class TeamAccess
             ?? throw new ForbiddenException("У вас нет доступа к этой команде.");
     }
 
-    // Проверяем членство после блокировки команды, пока состав и роли не могут измениться.
     public async Task<TeamMember> RequireMembershipForUpdateAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
         _ = await teamRepository.FindByIdForUpdateAsync(teamId, cancellationToken)

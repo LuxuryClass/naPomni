@@ -20,7 +20,6 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.DisplayName)
             .HasMaxLength(ValidationLimits.DisplayNameMaxLength);
 
-        // Не перезаписываем пароль, если его уже сменили в другом запросе.
         builder.Property(user => user.PasswordHash)
             .IsConcurrencyToken();
 

@@ -63,7 +63,6 @@ public static class DependencyInjection
         var certificateBase64 = configuration["DataProtection:CertificateBase64"];
         if (string.IsNullOrWhiteSpace(certificateBase64))
         {
-            // Worker и инструменты миграций не нуждаются в закрытом ключе API.
             if (!string.Equals(configuration["Environment"], "Development", StringComparison.OrdinalIgnoreCase))
                 return;
 
