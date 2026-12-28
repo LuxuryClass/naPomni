@@ -301,6 +301,40 @@ namespace Reminders.Core.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Reminders.Core.Models.ReminderCompletion", b =>
+                {
+                    b.Property<Guid>("ReminderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reminder_id");
+
+                    b.Property<DateOnly>("OccurrenceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("occurrence_date");
+
+                    b.Property<DateTime>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<Guid>("CompletedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("completed_by_id");
+
+                    b.Property<DateTime?>("ReopenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reopened_at");
+
+                    b.HasKey("ReminderId", "OccurrenceDate")
+                        .HasName("pk_reminder_completions");
+
+                    b.HasIndex("CompletedById")
+                        .HasDatabaseName("ix_reminder_completions_completed_by_id");
+
+                    b.ToTable("reminder_completions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reminder_completions_reopened_at", "reopened_at IS NULL OR reopened_at >= completed_at");
+                        });
+                });
+
             modelBuilder.Entity("Reminders.Core.Models.Team", b =>
                 {
                     b.Property<Guid>("Id")
@@ -508,6 +542,23 @@ namespace Reminders.Core.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_reminders_teams_team_id");
+                });
+
+            modelBuilder.Entity("Reminders.Core.Models.ReminderCompletion", b =>
+                {
+                    b.HasOne("Reminders.Core.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CompletedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reminder_completions_users_completed_by_id");
+
+                    b.HasOne("Reminders.Core.Models.Reminder", null)
+                        .WithMany()
+                        .HasForeignKey("ReminderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_reminder_completions_reminders_reminder_id");
                 });
 
             modelBuilder.Entity("Reminders.Core.Models.TeamMember", b =>

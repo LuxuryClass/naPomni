@@ -6,6 +6,23 @@ public interface IReminderRepository
 {
     Task<Reminder?> FindByIdAsync(Guid teamId, Guid reminderId, CancellationToken cancellationToken);
 
+    Task<Reminder?> FindByIdForUpdateAsync(Guid teamId, Guid reminderId, CancellationToken cancellationToken);
+
+    Task<ReminderDetails?> FindDetailsAsync(Guid teamId, Guid reminderId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ReminderDetails>> ListDetailsByTeamIdAsync(Guid teamId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ReminderDetails>> ListCandidatesForDateAsync(
+        Guid userId,
+        DateOnly occurrenceDate,
+        CancellationToken cancellationToken);
+
+    Task<ReminderCompletion?> FindCompletionAsync(
+        Guid teamId,
+        Guid reminderId,
+        DateOnly occurrenceDate,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Reminder>> ListByTeamIdAsync(Guid teamId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Reminder>> ListDueAsync(DateTime utcNow, int batchSize, CancellationToken cancellationToken);
@@ -13,4 +30,8 @@ public interface IReminderRepository
     void Add(Reminder reminder);
 
     void Remove(Reminder reminder);
+
+    void AddCompletion(ReminderCompletion completion);
+
+    void RemoveCompletion(ReminderCompletion completion);
 }

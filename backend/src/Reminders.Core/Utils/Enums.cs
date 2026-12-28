@@ -8,6 +8,13 @@ public enum RepeatUnit
     Year
 }
 
+public enum ReminderStatus
+{
+    Pending,
+    Completed,
+    Overdue
+}
+
 public enum DeliveryStatus
 {
     Pending,

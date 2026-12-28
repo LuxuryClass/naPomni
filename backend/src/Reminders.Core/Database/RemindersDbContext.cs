@@ -11,6 +11,7 @@ public class RemindersDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<Reminder> Reminders => Set<Reminder>();
+    public DbSet<ReminderCompletion> ReminderCompletions => Set<ReminderCompletion>();
     public DbSet<ChannelBinding> ChannelBindings => Set<ChannelBinding>();
     public DbSet<ChannelTarget> ChannelTargets => Set<ChannelTarget>();
     public DbSet<TelegramBotState> TelegramBotStates => Set<TelegramBotState>();
