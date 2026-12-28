@@ -50,6 +50,7 @@ public abstract class PeriodicJob : BackgroundService
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
+            // Хост запросил остановку
         }
     }
 
