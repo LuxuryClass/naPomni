@@ -81,6 +81,31 @@ public sealed class ReminderRepository : IReminderRepository
                     && reminder.TeamId == teamId), cancellationToken);
     }
 
+    public async Task<IReadOnlyList<ReminderCompletion>> ListCompletionsAsync(
+        IReadOnlyCollection<(Guid ReminderId, DateOnly OccurrenceDate)> occurrences,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(occurrences);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (occurrences.Count == 0)
+            return [];
+
+        var keys = occurrences.Distinct().ToArray();
+        var reminderIds = keys.Select(key => key.ReminderId).ToArray();
+        var dates = keys.Select(key => key.OccurrenceDate).ToArray();
+
+        return await dbContext.ReminderCompletions
+            .FromSql($"""
+                SELECT c.*
+                FROM reminder_completions AS c
+                JOIN unnest({reminderIds}, {dates}) AS requested(reminder_id, occurrence_date)
+                    ON c.reminder_id = requested.reminder_id
+                    AND c.occurrence_date = requested.occurrence_date
+                """)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Reminder>> ListByTeamIdAsync(Guid teamId, CancellationToken cancellationToken)
     {
         return await dbContext.Reminders
@@ -90,10 +115,7 @@ public sealed class ReminderRepository : IReminderRepository
 
     public async Task<IReadOnlyList<Reminder>> ListDueAsync(DateTime utcNow, int batchSize, CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(batchSize);
-
-        if (utcNow.Kind != DateTimeKind.Utc)
-            throw new ArgumentException("Время должно быть задано в UTC.", nameof(utcNow));
+        ValidateDueQuery(utcNow, batchSize);
 
         return await dbContext.Reminders
             .AsTracking()
@@ -101,6 +123,28 @@ public sealed class ReminderRepository : IReminderRepository
             .OrderBy(reminder => reminder.NextFireAt)
             .ThenBy(reminder => reminder.Id)
             .Take(batchSize)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Reminder>> ListDueForUpdateAsync(
+        DateTime utcNow,
+        int batchSize,
+        CancellationToken cancellationToken)
+    {
+        ValidateDueQuery(utcNow, batchSize);
+        if (dbContext.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Для блокировки напоминаний нужна активная транзакция.");
+
+        return await dbContext.Reminders
+            .FromSql($"""
+                SELECT r.*, r.xmin
+                FROM reminders AS r
+                WHERE r.next_fire_at <= {utcNow}
+                ORDER BY r.next_fire_at, r.id
+                LIMIT {batchSize}
+                FOR UPDATE OF r SKIP LOCKED
+                """)
+            .AsTracking()
             .ToListAsync(cancellationToken);
     }
 
@@ -122,6 +166,14 @@ public sealed class ReminderRepository : IReminderRepository
     public void RemoveCompletion(ReminderCompletion completion)
     {
         dbContext.ReminderCompletions.Remove(completion);
+    }
+
+    private static void ValidateDueQuery(DateTime utcNow, int batchSize)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(batchSize);
+
+        if (utcNow.Kind != DateTimeKind.Utc)
+            throw new ArgumentException("Время должно быть задано в UTC.", nameof(utcNow));
     }
 
     private IQueryable<ReminderDetails> QueryDetails(IQueryable<Reminder> reminders, DateOnly? occurrenceDate = null)
