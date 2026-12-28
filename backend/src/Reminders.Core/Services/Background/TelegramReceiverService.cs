@@ -10,7 +10,7 @@ public sealed class TelegramReceiverService
     private readonly ITelegramBotStateRepository stateRepository;
     private readonly IChannelUpdatesReader updatesReader;
     private readonly ChannelBindingService bindingService;
-    private readonly IUnitOfWork unitOfWork;
+    private readonly ITransactionalUnitOfWork unitOfWork;
     private readonly TimeProvider timeProvider;
     private readonly TimeSpan offsetExpiration;
 
@@ -18,7 +18,7 @@ public sealed class TelegramReceiverService
         ITelegramBotStateRepository stateRepository,
         IChannelUpdatesReader updatesReader,
         ChannelBindingService bindingService,
-        IUnitOfWork unitOfWork,
+        ITransactionalUnitOfWork unitOfWork,
         TimeProvider timeProvider,
         TimeSpan offsetExpiration)
     {
@@ -60,17 +60,26 @@ public sealed class TelegramReceiverService
             if (offset is long nextId && update.Id < nextId)
                 continue;
 
+            var nextOffset = checked(update.Id + 1);
+            // Привязка может изменить чат в БД ещё до SaveChangesAsync.
+            await using var transaction = update.Binding is null
+                ? null
+                : await unitOfWork.BeginTransactionAsync(token);
+
             if (update.Binding is not null)
                 await bindingService.TryBindAsync(update.Binding, token);
 
             token.ThrowIfCancellationRequested();
 
-            state.UpdatesOffset = checked(update.Id + 1);
+            state.UpdatesOffset = nextOffset;
             state.LastUpdateAt = timeProvider.GetUtcNow().UtcDateTime;
 
             await unitOfWork.SaveChangesAsync(token);
 
-            offset = state.UpdatesOffset;
+            if (transaction is not null)
+                await transaction.CommitAsync(token);
+
+            offset = nextOffset;
         }
     }
 

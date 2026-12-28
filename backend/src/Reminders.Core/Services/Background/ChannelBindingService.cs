@@ -28,7 +28,7 @@ public sealed class ChannelBindingService
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (string.IsNullOrWhiteSpace(request.Code) 
+        if (string.IsNullOrWhiteSpace(request.Code)
             || string.IsNullOrWhiteSpace(request.Address)
             || string.IsNullOrWhiteSpace(request.Title))
         {
@@ -36,36 +36,99 @@ public sealed class ChannelBindingService
         }
 
         var codeHash = SecretTokens.Hash(request.Code);
-        var binding = await channelRepository.FindBindingByCodeHashAsync(
+        var binding = await channelRepository.FindBindingForUpdateAsync(
             codeHash, cancellationToken);
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         if (binding is null
             || binding.Type != request.Type
             || binding.UsedAt is not null
+            || binding.CancelledAt is not null
+            || binding.FailureReason is not null
             || utcNow < binding.CreatedAt
             || utcNow >= binding.ExpiresAt)
         {
             return false;
         }
 
-        if (await channelRepository.TargetExistsAsync(
-            request.Type, request.Address, cancellationToken))
+        var bound = binding.Kind switch
+        {
+            ChannelBindingKind.Connect => await TryConnectAsync(binding, request, utcNow, cancellationToken),
+            ChannelBindingKind.Replace => await TryReplaceAsync(binding, request, utcNow, cancellationToken),
+            ChannelBindingKind.Reconnect => await TryReconnectAsync(binding, request, cancellationToken),
+            _ => false
+        };
+
+        if (bound)
+            binding.UsedAt = utcNow;
+
+        return bound;
+    }
+
+    private async Task<bool> TryConnectAsync(
+        ChannelBinding binding, ChannelBindingRequest request, DateTime utcNow, CancellationToken cancellationToken)
+    {
+        var targets = await channelRepository.ListTargetsAsync(binding.TeamId, cancellationToken);
+        if (targets.Any(target => target.Type == request.Type)
+            || await channelRepository.TargetExistsAsync(request.Type, request.Address, cancellationToken))
         {
             return false;
         }
 
+        AddTarget(binding.TeamId, request, utcNow);
+        return true;
+    }
+
+    private async Task<bool> TryReplaceAsync(
+        ChannelBinding binding, ChannelBindingRequest request, DateTime utcNow, CancellationToken cancellationToken)
+    {
+        var current = await FindCurrentTargetAsync(binding, cancellationToken);
+        if (current is null || current.Address == request.Address
+            || await channelRepository.TargetExistsAsync(request.Type, request.Address, cancellationToken))
+        {
+            return false;
+        }
+
+        if (!await channelRepository.DetachTargetAsync(binding.TeamId, current.Id, utcNow, cancellationToken))
+            return false;
+
+        AddTarget(binding.TeamId, request, utcNow);
+        return true;
+    }
+
+    private async Task<bool> TryReconnectAsync(
+        ChannelBinding binding, ChannelBindingRequest request, CancellationToken cancellationToken)
+    {
+        var current = await FindCurrentTargetAsync(binding, cancellationToken);
+        if (current is null || current.Address != request.Address)
+            return false;
+
+        current.Title = request.Title;
+        current.ChatLink = request.ChatLink;
+        current.BrokenReason = null;
+        return true;
+    }
+
+    private async Task<ChannelTarget?> FindCurrentTargetAsync(ChannelBinding binding, CancellationToken cancellationToken)
+    {
+        if (binding.TargetId is not Guid targetId)
+            return null;
+
+        var target = await channelRepository.FindTargetAsync(binding.TeamId, targetId, cancellationToken);
+        return target?.Type == binding.Type ? target : null;
+    }
+
+    private void AddTarget(Guid teamId, ChannelBindingRequest request, DateTime utcNow)
+    {
         channelRepository.AddTarget(new ChannelTarget
         {
             Id = Guid.NewGuid(),
-            TeamId = binding.TeamId,
+            TeamId = teamId,
             Type = request.Type,
             Address = request.Address,
             Title = request.Title,
+            ChatLink = request.ChatLink,
             CreatedAt = utcNow
         });
-
-        binding.UsedAt = utcNow;
-        return true;
     }
 }

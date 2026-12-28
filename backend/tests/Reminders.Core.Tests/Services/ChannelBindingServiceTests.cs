@@ -12,7 +12,7 @@ public class ChannelBindingServiceTests
 {
     private static readonly DateTime UtcNow = new(2025, 1, 15, 10, 0, 0, DateTimeKind.Utc);
     private static readonly ChannelBindingRequest Request = new(
-        ChannelType.Telegram, "-123456789", "Тестовый чат", "binding-code"
+        ChannelType.Telegram, "-123456789", "Тестовый чат", "binding-code", "https://t.me/example"
     );
 
     private readonly IChannelRepository channelRepository = Substitute.For<IChannelRepository>();
@@ -47,6 +47,7 @@ public class ChannelBindingServiceTests
         Assert.Equal(Request.Type, target.Type);
         Assert.Equal(Request.Address, target.Address);
         Assert.Equal(Request.Title, target.Title);
+        Assert.Equal(Request.ChatLink, target.ChatLink);
         Assert.Equal(UtcNow, target.CreatedAt);
     }
 
@@ -110,6 +111,87 @@ public class ChannelBindingServiceTests
         channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
     }
 
+    [Fact]
+    public async Task RejectsSecondConnectionOfTheSameType()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var binding = SetUpBinding(token);
+        channelRepository.ListTargetsAsync(binding.TeamId, token)
+            .Returns(new[] { new ChannelTarget { Type = Request.Type, Address = "-100" } });
+
+        Assert.False(await bindingService.TryBindAsync(Request, token));
+
+        Assert.Null(binding.UsedAt);
+        channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
+    }
+
+    [Theory]
+    [InlineData("-100")]
+    [InlineData("-200")]
+    public async Task KeepsCurrentChatWhenReplacementIsTheSameOrAlreadyTaken(string address)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var binding = SetUpBinding(token);
+        var current = SetUpCurrentTarget(binding, ChannelBindingKind.Replace, token);
+        channelRepository.TargetExistsAsync(Request.Type, address, token).Returns(true);
+
+        Assert.False(await bindingService.TryBindAsync(Request with { Address = address }, token));
+
+        Assert.Null(binding.UsedAt);
+        await channelRepository.DidNotReceive().DetachTargetAsync(
+            binding.TeamId, current.Id, Arg.Any<DateTime>(), token);
+        channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
+    }
+
+    [Fact]
+    public async Task DoesNotCreateReplacementWhenDetachFails()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var binding = SetUpBinding(token);
+        var current = SetUpCurrentTarget(binding, ChannelBindingKind.Replace, token);
+        channelRepository.DetachTargetAsync(binding.TeamId, current.Id, UtcNow, token).Returns(false);
+
+        Assert.False(await bindingService.TryBindAsync(Request, token));
+
+        Assert.Null(binding.UsedAt);
+        await channelRepository.Received(1).DetachTargetAsync(binding.TeamId, current.Id, UtcNow, token);
+        channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
+    }
+
+    [Fact]
+    public async Task RejectsReconnectionFromAnotherChat()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var binding = SetUpBinding(token);
+        var current = SetUpCurrentTarget(binding, ChannelBindingKind.Reconnect, token);
+
+        Assert.False(await bindingService.TryBindAsync(Request, token));
+
+        Assert.Null(binding.UsedAt);
+        Assert.Equal("Бот удалён", current.BrokenReason);
+        Assert.Equal("Старое название", current.Title);
+        channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
+    }
+
+    private ChannelTarget SetUpCurrentTarget(
+        ChannelBinding binding, ChannelBindingKind kind, CancellationToken token)
+    {
+        var current = new ChannelTarget
+        {
+            Id = Guid.NewGuid(),
+            TeamId = binding.TeamId,
+            Type = Request.Type,
+            Address = "-100",
+            Title = "Старое название",
+            BrokenReason = "Бот удалён"
+        };
+
+        binding.Kind = kind;
+        binding.TargetId = current.Id;
+        channelRepository.FindTargetAsync(binding.TeamId, current.Id, token).Returns(current);
+        return current;
+    }
+
     private ChannelBinding SetUpBinding(CancellationToken cancellationToken)
     {
         var binding = new ChannelBinding
@@ -122,7 +204,9 @@ public class ChannelBindingServiceTests
             ExpiresAt = UtcNow.AddMinutes(50)
         };
 
-        channelRepository.FindBindingByCodeHashAsync(binding.CodeHash, cancellationToken)
+        channelRepository.ListTargetsAsync(binding.TeamId, cancellationToken)
+            .Returns(Array.Empty<ChannelTarget>());
+        channelRepository.FindBindingForUpdateAsync(binding.CodeHash, cancellationToken)
             .Returns(binding);
 
         return binding;

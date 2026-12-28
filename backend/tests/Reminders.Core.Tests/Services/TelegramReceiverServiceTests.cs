@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Reminders.Core.Database;
@@ -20,7 +21,8 @@ public class TelegramReceiverServiceTests
     private readonly ITelegramBotStateRepository stateRepository = Substitute.For<ITelegramBotStateRepository>();
     private readonly IChannelUpdatesReader updatesReader = Substitute.For<IChannelUpdatesReader>();
     private readonly IChannelRepository channelRepository = Substitute.For<IChannelRepository>();
-    private readonly IUnitOfWork unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly ITransactionalUnitOfWork unitOfWork = Substitute.For<ITransactionalUnitOfWork>();
+    private readonly IDbContextTransaction transaction = Substitute.For<IDbContextTransaction>();
     private readonly ISessionLease lease = Substitute.For<ISessionLease>();
     private readonly TelegramBotState state = new() { Id = 1 };
     private readonly FakeTimeProvider timeProvider = new(new DateTimeOffset(UtcNow));
@@ -31,6 +33,9 @@ public class TelegramReceiverServiceTests
         stateRepository.TryAcquireReaderAsync(Arg.Any<CancellationToken>()).Returns(lease);
         stateRepository.GetOrCreateAsync(Arg.Any<CancellationToken>()).Returns(state);
 
+        channelRepository.ListTargetsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<ChannelTarget>());
+        unitOfWork.BeginTransactionAsync(Arg.Any<CancellationToken>()).Returns(transaction);
         receiver = new TelegramReceiverService(
             stateRepository,
             updatesReader,
@@ -103,7 +108,7 @@ public class TelegramReceiverServiceTests
             CreatedAt = UtcNow.AddMinutes(-10),
             ExpiresAt = UtcNow.AddMinutes(50)
         };
-        channelRepository.FindBindingByCodeHashAsync(binding.CodeHash, Arg.Any<CancellationToken>())
+        channelRepository.FindBindingForUpdateAsync(binding.CodeHash, Arg.Any<CancellationToken>())
             .Returns(binding);
         SetUpUpdates(new ChannelUpdate(100, Request));
 
@@ -119,20 +124,23 @@ public class TelegramReceiverServiceTests
 
         await receiver.ReceiveAsync(TestContext.Current.CancellationToken);
 
+        await unitOfWork.Received(1).BeginTransactionAsync(Arg.Any<CancellationToken>());
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await transaction.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+        await transaction.Received(1).DisposeAsync();
         await lease.Received(1).DisposeAsync();
     }
 
     [Fact]
     public async Task AdvancesOffsetEvenWhenBindingCodeIsUnknown()
     {
-        channelRepository.FindBindingByCodeHashAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        channelRepository.FindBindingForUpdateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((ChannelBinding?)null);
         SetUpUpdates(new ChannelUpdate(100, Request));
 
         await receiver.ReceiveAsync(TestContext.Current.CancellationToken);
 
-        await channelRepository.Received(1).FindBindingByCodeHashAsync(
+        await channelRepository.Received(1).FindBindingForUpdateAsync(
             SecretTokens.Hash(Request.Code), Arg.Any<CancellationToken>());
         channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
         Assert.Equal(101L, state.UpdatesOffset);
@@ -168,7 +176,8 @@ public class TelegramReceiverServiceTests
             (102, UtcNow.AddSeconds(1)),
             (104, UtcNow.AddSeconds(2))
         }, savedStates);
-        await channelRepository.DidNotReceive().FindBindingByCodeHashAsync(
+        await unitOfWork.DidNotReceive().BeginTransactionAsync(Arg.Any<CancellationToken>());
+        await channelRepository.DidNotReceive().FindBindingForUpdateAsync(
             Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -194,7 +203,7 @@ public class TelegramReceiverServiceTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => receiver.ReceiveAsync(stopping.Token));
 
-        await channelRepository.DidNotReceive().FindBindingByCodeHashAsync(
+        await channelRepository.DidNotReceive().FindBindingForUpdateAsync(
             Arg.Any<string>(), Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         await lease.Received(1).DisposeAsync();
@@ -218,7 +227,7 @@ public class TelegramReceiverServiceTests
     [Fact]
     public async Task StopsBeforeTheNextUpdateAndReleasesLeaseWhenSavingFails()
     {
-        SetUpUpdates(new ChannelUpdate(100, null), new ChannelUpdate(101, Request));
+        SetUpUpdates(new ChannelUpdate(100, Request), new ChannelUpdate(101, Request));
         var error = new InvalidOperationException("Ошибка сохранения.");
         unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException(error));
 
@@ -227,7 +236,9 @@ public class TelegramReceiverServiceTests
 
         Assert.Same(error, exception);
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await channelRepository.DidNotReceive().FindBindingByCodeHashAsync(
+        await transaction.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+        await transaction.Received(1).DisposeAsync();
+        await channelRepository.Received(1).FindBindingForUpdateAsync(
             Arg.Any<string>(), Arg.Any<CancellationToken>());
         await lease.Received(1).DisposeAsync();
     }

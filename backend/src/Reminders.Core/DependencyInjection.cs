@@ -145,7 +145,7 @@ public static class DependencyInjection
                 provider.GetRequiredService<ITelegramBotStateRepository>(),
                 provider.GetRequiredService<IChannelUpdatesReader>(),
                 provider.GetRequiredService<ChannelBindingService>(),
-                provider.GetRequiredService<IUnitOfWork>(),
+                provider.GetRequiredService<ITransactionalUnitOfWork>(),
                 provider.GetRequiredService<TimeProvider>(),
                 options.OffsetExpiration
             );

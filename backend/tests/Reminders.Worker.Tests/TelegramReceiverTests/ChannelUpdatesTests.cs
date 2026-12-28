@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NSubstitute;
 using Reminders.Core.Integrations;
+using Reminders.Core.Models;
+using Reminders.Core.Utils;
 using Reminders.Worker.Tests.Infrastructure;
 
 namespace Reminders.Worker.Tests.TelegramReceiverTests;
@@ -130,6 +132,81 @@ public class ChannelUpdatesTests : IClassFixture<PostgresFixture>
         scenario.ReturnUpdates(120001);
         await scenario.ReceiveAsync(token);
         await scenario.Reader.Received(1).ReadAsync(120001, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReplacementRollsBackDetachmentAndRetriesTheSameUpdate()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var lastUpdateAt = scenario.UtcNow.AddMinutes(-1);
+        await scenario.SeedAsync(token, 101, lastUpdateAt, scenario.Request);
+        var previousId = await SeedCurrentTargetAsync(ChannelBindingKind.Replace, token);
+        scenario.ReturnUpdates(101, new ChannelUpdate(101, scenario.Request));
+
+        await RejectCommitAtOffset102Async(token);
+
+        await scenario.AssertStateAsync(101, lastUpdateAt, token);
+        await scenario.AssertBindingAsync(scenario.Request, null, token);
+        await using (var afterFailure = fixture.CreateDbContext())
+        {
+            var previous = await afterFailure.ChannelTargets.SingleAsync(token);
+            Assert.Equal(previousId, previous.Id);
+            Assert.Null(previous.DetachedAt);
+        }
+
+        await scenario.ReceiveAsync(token);
+
+        await scenario.AssertStateAsync(102, scenario.UtcNow, token);
+        await scenario.AssertBindingAsync(scenario.Request, scenario.UtcNow, token);
+        await using var db = fixture.CreateDbContext();
+        var targets = await db.ChannelTargets.ToListAsync(token);
+        Assert.Equal(2, targets.Count);
+        Assert.Equal(scenario.UtcNow, targets.Single(target => target.Id == previousId).DetachedAt);
+        Assert.Equal(scenario.Request.Address, targets.Single(target => target.DetachedAt == null).Address);
+    }
+
+    [Fact]
+    public async Task ReconnectionRepairsExistingChatAndPreservesItsIdentity()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await scenario.SeedAsync(token, 101, scenario.UtcNow.AddMinutes(-1), scenario.Request);
+        var targetId = await SeedCurrentTargetAsync(ChannelBindingKind.Reconnect, token);
+        scenario.ReturnUpdates(101, new ChannelUpdate(101, scenario.Request));
+
+        await scenario.ReceiveAsync(token);
+
+        await scenario.AssertStateAsync(102, scenario.UtcNow, token);
+        await using var db = fixture.CreateDbContext();
+        var target = await db.ChannelTargets.SingleAsync(token);
+        Assert.Equal(targetId, target.Id);
+        Assert.Equal(scenario.Request.Title, target.Title);
+        Assert.Equal(scenario.Request.ChatLink, target.ChatLink);
+        Assert.Null(target.BrokenReason);
+        Assert.Null(target.DetachedAt);
+        Assert.Equal(scenario.UtcNow, (await db.ChannelBindings.SingleAsync(token)).UsedAt);
+    }
+
+    private async Task<Guid> SeedCurrentTargetAsync(ChannelBindingKind kind, CancellationToken token)
+    {
+        await using var db = fixture.CreateDbContext();
+        var binding = await db.ChannelBindings.SingleAsync(token);
+        var reconnect = kind == ChannelBindingKind.Reconnect;
+        var target = new ChannelTarget
+        {
+            Id = Guid.NewGuid(),
+            TeamId = binding.TeamId,
+            Type = binding.Type,
+            Title = "Старое название",
+            Address = reconnect ? scenario.Request.Address : "-987",
+            BrokenReason = reconnect ? "Бот удалён" : null,
+            CreatedAt = scenario.UtcNow.AddHours(-1)
+        };
+
+        binding.Kind = kind;
+        binding.TargetId = target.Id;
+        db.ChannelTargets.Add(target);
+        await db.SaveChangesAsync(token);
+        return target.Id;
     }
 
     private async Task RejectCommitAtOffset102Async(CancellationToken cancellationToken)

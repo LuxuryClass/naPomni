@@ -27,9 +27,8 @@ internal sealed class TelegramReceiverScenario
 
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 1, 15, 10, 0, 0, TimeSpan.Zero));
     public DateTime UtcNow => Clock.GetUtcNow().UtcDateTime;
-    private Guid TeamId { get; } = Guid.NewGuid();
     public ChannelBindingRequest Request { get; } = new(
-        ChannelType.Telegram, "-123456789", "Тестовый чат", "binding-code"
+        ChannelType.Telegram, "-123456789", "Тестовый чат", "binding-code", "https://t.me/test_chat"
     );
     public IChannelUpdatesReader Reader { get; } = Substitute.For<IChannelUpdatesReader>();
 
@@ -68,13 +67,15 @@ internal sealed class TelegramReceiverScenario
             });
         }
 
-        db.Teams.Add(new Team { Id = TeamId, Name = "Команда", CreatedAt = UtcNow.AddDays(-1) });
+        // У общего бота могут быть запросы от разных команд в одной пачке.
         foreach (var request in requests)
         {
+            var teamId = Guid.NewGuid();
+            db.Teams.Add(new Team { Id = teamId, Name = "Команда", CreatedAt = UtcNow.AddDays(-1) });
             db.ChannelBindings.Add(new ChannelBinding
             {
                 Id = Guid.NewGuid(),
-                TeamId = TeamId,
+                TeamId = teamId,
                 Type = request.Type,
                 CodeHash = SecretTokens.Hash(request.Code),
                 CreatedAt = UtcNow.AddMinutes(-10),
@@ -133,7 +134,6 @@ internal sealed class TelegramReceiverScenario
         await using var db = fixture.CreateDbContext();
         var hash = SecretTokens.Hash(request.Code);
         var binding = await db.ChannelBindings.SingleAsync(b => b.CodeHash == hash, cancellationToken);
-        Assert.Equal(TeamId, binding.TeamId);
         Assert.Equal(usedAt, binding.UsedAt);
 
         var target = await db.ChannelTargets.SingleOrDefaultAsync(
@@ -146,7 +146,8 @@ internal sealed class TelegramReceiverScenario
         }
 
         Assert.NotNull(target);
-        Assert.Equal(TeamId, target.TeamId);
+        Assert.Equal(binding.TeamId, target.TeamId);
+        Assert.Equal(request.ChatLink, target.ChatLink);
         Assert.Equal(request.Title, target.Title);
         Assert.Equal(usedAt.Value, target.CreatedAt);
     }
