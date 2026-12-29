@@ -15,9 +15,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Reminders.Core.Database;
-using Reminders.Core.Integrations;
-using Reminders.Core.Utils;
 using Telegram.Bot;
+using Telegram.Bot.Requests;
+using Telegram.Bot.Types;
 using Testcontainers.PostgreSql;
 
 namespace Reminders.Api.Tests.Infrastructure;
@@ -72,9 +72,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 options.XmlRepository = new TestKeyRepository());
 
             services.RemoveAll<ITelegramBotClient>();
-            services.AddSingleton(Substitute.For<ITelegramBotClient>());
-            services.RemoveAll<IChannelConnector>();
-            services.AddSingleton<IChannelConnector, TestTelegramConnector>();
+            var telegram = Substitute.For<ITelegramBotClient>();
+            telegram.SendRequest(Arg.Any<GetMeRequest>(), Arg.Any<CancellationToken>()).Returns(new User
+            {
+                Id = 123456,
+                IsBot = true,
+                FirstName = "Тестовый бот",
+                Username = "napomni_test_bot",
+                CanJoinGroups = true
+            });
+            services.AddSingleton(telegram);
 
             services.AddSingleton<IStartupFilter, TestUserStartupFilter>();
         });
@@ -114,17 +121,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
                 next(app);
             };
-        }
-    }
-
-    private sealed class TestTelegramConnector : IChannelConnector
-    {
-        public ChannelType Type => ChannelType.Telegram;
-
-        public Task<Uri> CreateBindingLinkAsync(string code, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(new Uri($"https://t.me/napomni_test_bot?startgroup={Uri.EscapeDataString(code)}"));
         }
     }
 

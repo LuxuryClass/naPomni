@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,7 @@ using Reminders.Worker.Jobs;
 using Telegram.Bot;
 using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
+using Telegram.Bot.Types.Enums;
 
 namespace Reminders.Api.Tests;
 
@@ -97,6 +99,73 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
         Assert.Equal(fireAt, lastDelivery.GetProperty("deliveredAt").GetDateTime());
     }
 
+    [Fact]
+    public async Task CreateBinding_TelegramReceiverConnectsChatAndApiReturnsIt()
+    {
+        const long chatId = -1_000_000_000_002;
+        const int updateId = 100;
+        const string chatTitle = "Команда в Telegram";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (teamId, adminId) = await CreateTeamAsync(cancellationToken);
+        using var client = factory.CreateAuthenticatedClient(adminId);
+        var channelsPath = $"/api/teams/{teamId}/channels";
+
+        using var createResponse = await client.PostAsync(
+            $"{channelsPath}/bindings", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        var created = await createResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        var bindingId = created.GetProperty("bindingId").GetGuid();
+        var link = new Uri(Assert.IsType<string>(created.GetProperty("link").GetString()), UriKind.Absolute);
+        Assert.Equal("t.me", link.Host);
+        var code = Assert.Single(QueryHelpers.ParseQuery(link.Query)["startgroup"]);
+        Assert.False(string.IsNullOrWhiteSpace(code));
+        var botUsername = link.AbsolutePath.Trim('/');
+        Assert.False(string.IsNullOrWhiteSpace(botUsername));
+        var location = Assert.IsType<Uri>(createResponse.Headers.Location, exactMatch: false);
+
+        var update = new Update
+        {
+            Id = updateId,
+            Message = new Message
+            {
+                Id = 42,
+                Text = $"/start@{botUsername} {code}",
+                Chat = new Chat { Id = chatId, Type = ChatType.Supergroup, Title = chatTitle }
+            }
+        };
+        var telegram = factory.Services.GetRequiredService<ITelegramBotClient>();
+        telegram.SendRequest(Arg.Any<GetUpdatesRequest>(), Arg.Any<CancellationToken>()).Returns(new[] { update });
+        await using var workerServices = CreateWorkerServices(telegram);
+
+        await RunOnePassAsync(timer => new TelegramReceiverJob(
+            PollInterval, timer, workerServices.GetRequiredService<ILogger<TelegramReceiverJob>>(),
+            workerServices.GetRequiredService<IServiceScopeFactory>()), cancellationToken);
+
+        await telegram.Received(1).SendRequest(Arg.Any<GetUpdatesRequest>(), Arg.Any<CancellationToken>());
+        using var statusResponse = await client.GetAsync(location, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, statusResponse.StatusCode);
+        var status = await statusResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        Assert.Equal(bindingId, status.GetProperty("bindingId").GetGuid());
+        Assert.Equal(nameof(ChannelBindingStatus.Completed), status.GetProperty("status").GetString());
+
+        using var listResponse = await client.GetAsync(channelsPath, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        var channels = await listResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        var channel = Assert.Single(channels.EnumerateArray());
+        Assert.Equal(nameof(ChannelType.Telegram), channel.GetProperty("type").GetString());
+        Assert.Equal(chatTitle, channel.GetProperty("title").GetString());
+        Assert.Equal("https://t.me/c/2/42", channel.GetProperty("chatLink").GetString());
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<RemindersDbContext>();
+        var targetId = channel.GetProperty("channelTargetId").GetGuid();
+        var target = await dbContext.ChannelTargets.AsNoTracking().SingleAsync(
+            target => target.Id == targetId && target.TeamId == teamId, cancellationToken);
+        Assert.Equal(chatId.ToString(CultureInfo.InvariantCulture), target.Address);
+        var savedState = await dbContext.TelegramBotStates.AsNoTracking().SingleAsync(cancellationToken);
+        Assert.Equal(updateId + 1L, savedState.UpdatesOffset);
+    }
+
     private ServiceProvider CreateWorkerServices(ITelegramBotClient telegram)
     {
         var apiConfiguration = factory.Services.GetRequiredService<IConfiguration>();
@@ -114,10 +183,29 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
     private async Task<(Guid TeamId, Guid AdminId, Guid TargetId)> SeedTeamWithChatAsync(
         CancellationToken cancellationToken)
     {
+        var (teamId, adminId) = await CreateTeamAsync(cancellationToken);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<RemindersDbContext>();
+        var target = new ChannelTarget
+        {
+            Id = Guid.NewGuid(),
+            TeamId = teamId,
+            Type = ChannelType.Telegram,
+            Address = TelegramChatId.ToString(CultureInfo.InvariantCulture),
+            Title = "Тестовый чат",
+            CreatedAt = factory.Clock.GetUtcNow().UtcDateTime
+        };
+        dbContext.ChannelTargets.Add(target);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return (teamId, adminId, target.Id);
+    }
+
+    private async Task<(Guid TeamId, Guid AdminId)> CreateTeamAsync(CancellationToken cancellationToken)
+    {
         await using var scope = factory.Services.CreateAsyncScope();
         var authService = scope.ServiceProvider.GetRequiredService<AuthService>();
         var teamService = scope.ServiceProvider.GetRequiredService<TeamService>();
-        var dbContext = scope.ServiceProvider.GetRequiredService<RemindersDbContext>();
         var admin = await authService.RegisterAsync(new RegisterRequest
         {
             Email = $"worker-test-{Guid.NewGuid():N}@example.test",
@@ -128,19 +216,7 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
             Name = "Тестовая команда Worker"
         }, cancellationToken);
 
-        var target = new ChannelTarget
-        {
-            Id = Guid.NewGuid(),
-            TeamId = team.TeamId,
-            Type = ChannelType.Telegram,
-            Address = TelegramChatId.ToString(CultureInfo.InvariantCulture),
-            Title = "Тестовый чат",
-            CreatedAt = factory.Clock.GetUtcNow().UtcDateTime
-        };
-        dbContext.ChannelTargets.Add(target);
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        return (team.TeamId, admin.Id, target.Id);
+        return (team.TeamId, admin.Id);
     }
 
     private static async Task RunOnePassAsync(
