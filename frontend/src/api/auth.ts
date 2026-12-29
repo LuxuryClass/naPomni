@@ -1,9 +1,22 @@
 import type { UserProfile } from '../types';
+import * as server from './authRequests';
 import { DEMO_ADMIN } from '../mocks';
 import { getDeactivationPlan, leaveSharedTeams, type DeactivationPlan } from './teams';
 
 const sessionKey = 'napomni.demo.session';
 const accountKey = (email: string) => 'napomni.demo.account.' + email;
+export const useDemoAuth = import.meta.env.VITE_USE_MOCKS !== 'false';
+
+// Пока команды и напоминания работают локально, им нужен синхронный доступ к профилю.
+let serverUser: UserProfile | null = null;
+
+export async function loadSession(signal: AbortSignal) {
+  if (useDemoAuth) return currentUser();
+  const user = await server.fetchSession(signal);
+  signal.throwIfAborted();
+  serverUser = user;
+  return user;
+}
 
 interface DemoAccount {
   id: string;
@@ -34,6 +47,7 @@ function currentAccount() {
 }
 
 export function currentUser(): UserProfile | null {
+  if (!useDemoAuth) return serverUser;
   const session = currentAccount();
   return session ? toProfile(session.email, session.account) : null;
 }
@@ -61,6 +75,10 @@ export function getPasswordError(password: string) {
 }
 
 export async function authenticate(mode: 'login' | 'register', inputEmail: string, password: string) {
+  if (!useDemoAuth) {
+    await server.authenticate(mode, inputEmail, password);
+    return;
+  }
   const email = inputEmail.trim().toLowerCase();
   const key = accountKey(email);
   if (mode === 'register') {
@@ -80,7 +98,12 @@ export async function authenticate(mode: 'login' | 'register', inputEmail: strin
   sessionStorage.setItem(sessionKey, email);
 }
 
-export function logout() {
+export async function logout() {
+  if (!useDemoAuth) {
+    await server.logout();
+    serverUser = null;
+    return;
+  }
   sessionStorage.removeItem(sessionKey);
 }
 
@@ -102,7 +125,7 @@ export function deactivateAccount(plan: DeactivationPlan): DeactivationPlan | nu
     localStorage.setItem(key, JSON.stringify(session.account));
     throw error;
   }
-  logout();
+  sessionStorage.removeItem(sessionKey);
   return null;
 }
 

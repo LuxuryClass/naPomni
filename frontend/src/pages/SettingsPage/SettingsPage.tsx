@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDemoAuth } from '../../api/auth';
 import { ThemeContext, ThemeFactory } from '@skbkontur/react-ui';
 import { IconPeople1Regular32 } from '@skbkontur/icons/IconPeople1Regular32';
 import { IconToolPencilRegular32 } from '@skbkontur/icons/IconToolPencilRegular32';
@@ -60,7 +61,7 @@ export function SettingsPage() {
         {section === sections[0] && (
           <ThemeContext.Provider value={settingsTheme}>
             <ProfileForm draft={draft} onChange={setDraft} dirty={dirty} onCancel={reset} />
-            <PasswordSection />
+            {useDemoAuth && <PasswordSection />}
             <AccountSection requestAction={leaveProfile} />
           </ThemeContext.Provider>
         )}

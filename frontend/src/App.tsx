@@ -7,11 +7,12 @@ import { MainPage } from './pages/MainPage/MainPage';
 import { ProfilePage } from './pages/ProfilePage/ProfilePage';
 import { ROUTES } from './routes';
 import { RequireAuth } from './auth/RequireAuth';
-import { currentUser } from './api/auth';
+import { loadSession } from './api/auth';
 
 const router = createBrowserRouter([
   {
-    loader: () => currentUser(),
+    loader: ({ request }) => loadSession(request.signal),
+    hydrateFallbackElement: <main>Проверяем сессию…</main>,
     element: <RequireAuth />,
     errorElement: <main>Не удалось проверить сессию. <button onClick={() => window.location.reload()}>Повторить</button></main>,
     children: [

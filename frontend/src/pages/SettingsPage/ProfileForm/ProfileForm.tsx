@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useRevalidator } from 'react-router-dom';
 import { Button, Input } from '@skbkontur/react-ui';
 import { IconCopyRegular24 } from '@skbkontur/icons/IconCopyRegular24';
-import { updateProfile } from '../../../api/auth';
+import { updateProfile, useDemoAuth } from '../../../api/auth';
 import { useAppLayout } from '../../../components/layout/AppLayout';
 import { UserAvatar } from '../../../components/layout/UserAvatar';
 import type { UserProfile } from '../../../types';
@@ -79,7 +79,7 @@ export function ProfileForm({ draft, onChange, dirty, onCancel }: Props) {
               <label htmlFor={field}>{label}</label>
               <Input id={field} autoComplete={field === 'name' ? 'given-name' : 'family-name'}
                 size="large" width="100%" value={draft[field]} required={field === 'name'} maxLength={100}
-                disabled={saving} error={!!error}
+                disabled={saving || !useDemoAuth} error={!!error}
                 onValueChange={value => onChange({ ...draft, [field]: value })} placeholder={label} />
               {error && <span className={shared.error} role="alert">{error}</span>}
             </div>

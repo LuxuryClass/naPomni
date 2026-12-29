@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
+import { useRevalidator } from 'react-router-dom';
 import { Button, Input } from '@skbkontur/react-ui';
-import { authenticate } from '../../api/auth';
+import { authenticate, currentUser, useDemoAuth } from '../../api/auth';
 import { DEMO_ADMIN } from '../../mocks';
 import s from './LoginPage.module.css';
 
 export function LoginPage() {
+  const { revalidate } = useRevalidator();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,9 +21,13 @@ export function LoginPage() {
     setError('');
     try {
       await authenticate(mode, email, password);
-      window.location.reload();
+      await revalidate();
+      if (!currentUser()) {
+        setError('Не удалось сохранить сессию. Проверьте, разрешены ли cookie для сайта.');
+        setBusy(false);
+      }
     } catch (reason) {
-      setError(reason instanceof TypeError || reason instanceof DOMException ? 'Не удалось выполнить локальный вход в этом браузере.' :
+      setError(reason instanceof TypeError || reason instanceof DOMException ? 'Не удалось войти. Попробуйте ещё раз.' :
         reason instanceof Error ? reason.message : 'Не удалось войти.');
       setBusy(false);
     }
@@ -32,9 +38,11 @@ export function LoginPage() {
       <form className={s.form} onSubmit={submit}>
         <h1>{register ? 'Регистрация в НаПомни' : 'Вход в НаПомни'}</h1>
         {window.location.hash.startsWith('#invite=') && <p>Войдите или зарегистрируйтесь, чтобы принять приглашение в команду.</p>}
-        <small>Деморежим. Аккаунт хранится в этом браузере. Используйте тестовый пароль.</small>
-        <small>Чтобы посмотреть роль администратора команды, зарегистрируйтесь с почтой <b>{DEMO_ADMIN.email}</b>.
-          Если аккаунт уже создан, войдите с его паролем. В демокомандах остальные пользователи — сотрудники. В своей команде создатель становится администратором.</small>
+        {useDemoAuth ? <>
+          <small>Деморежим. Аккаунт хранится в этом браузере. Используйте тестовый пароль.</small>
+          <small>Чтобы посмотреть роль администратора команды, зарегистрируйтесь с почтой <b>{DEMO_ADMIN.email}</b>.
+            Если аккаунт уже создан, войдите с его паролем. В демокомандах остальные пользователи — сотрудники. В своей команде создатель становится администратором.</small>
+        </> : <small>Вход через сервер. Команды и напоминания пока демонстрационные.</small>}
         <div className={s.field}>
           <label htmlFor="login-email">Электронная почта</label>
           <Input size="large" id="login-email" type="email" autoComplete="username" required maxLength={254} width="100%" value={email} onValueChange={setEmail} />

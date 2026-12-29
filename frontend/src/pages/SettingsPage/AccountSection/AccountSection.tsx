@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { generatePath, Link } from 'react-router-dom';
 import { Button, Modal } from '@skbkontur/react-ui';
 import { IconTrashCanRegular24 } from '@skbkontur/icons/IconTrashCanRegular24';
-import { deactivateAccount, logout } from '../../../api/auth';
+import { deactivateAccount, logout, useDemoAuth } from '../../../api/auth';
 import { getDeactivationPlan, type DeactivationPlan } from '../../../api/teams';
 import { ConfirmActions } from '../../../components/ConfirmModal';
 import { useAppLayout } from '../../../components/layout/AppLayout';
@@ -18,6 +18,7 @@ export function AccountSection({ requestAction }: Props) {
   const { user, show } = useAppLayout();
   const [plan, setPlan] = useState<DeactivationPlan | null>(null);
   const [error, setError] = useState('');
+  const [leaving, setLeaving] = useState(false);
 
   function openDeactivation() {
     try {
@@ -43,11 +44,14 @@ export function AccountSection({ requestAction }: Props) {
     }
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    if (leaving) return;
+    setLeaving(true);
     try {
-      logout();
+      await logout();
       window.location.replace(ROUTES.login);
     } catch {
+      setLeaving(false);
       show('Не удалось выйти. Попробуйте ещё раз.');
     }
   }
@@ -60,12 +64,14 @@ export function AccountSection({ requestAction }: Props) {
           <strong>Выход из аккаунта</strong>
           <p>Завершить текущую сессию</p>
         </div>
-        <Button size="large" use="danger" className="kontur-danger" onClick={() => requestAction(handleLogout)}>Выйти</Button>
+        <Button size="large" use="danger" loading={leaving} className="kontur-danger" onClick={() => requestAction(handleLogout)}>Выйти</Button>
       </div>
-      <button type="button" className={s.deactivate} onClick={() => requestAction(openDeactivation)}>
-        <IconTrashCanRegular24 align="none" /> Деактивировать аккаунт
-      </button>
-      <p className={shared.hint}>После деактивации вы не сможете войти в аккаунт</p>
+      {useDemoAuth && <>
+        <button type="button" className={s.deactivate} onClick={() => requestAction(openDeactivation)}>
+          <IconTrashCanRegular24 align="none" /> Деактивировать аккаунт
+        </button>
+        <p className={shared.hint}>После деактивации вы не сможете войти в аккаунт</p>
+      </>}
       {plan && (
         <Modal width="min(700px, 96vw)" onClose={() => setPlan(null)} alignTop>
           <Modal.Header>{plan.blocked.length ? 'Деактивация недоступна' : 'Деактивировать аккаунт?'}</Modal.Header>
