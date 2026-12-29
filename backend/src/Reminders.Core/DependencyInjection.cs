@@ -49,23 +49,7 @@ public static class DependencyInjection
         services.AddScoped<TeamAccess>();
         services.AddScoped<TeamService>();
         services.AddScoped<ReminderService>();
-        services.TryAddScoped<ChannelRegistry>(provider => new ChannelRegistry(
-            new Dictionary<ChannelType, Func<IChannelSender>>
-            {
-                [ChannelType.Telegram] = provider.GetRequiredService<IChannelSender>
-            },
-            new Dictionary<ChannelType, Func<IChannelConnector>>
-            {
-                [ChannelType.Telegram] = provider.GetRequiredService<IChannelConnector>
-            }
-        ));
-        services.AddScoped<ChannelService>(provider => new ChannelService(
-            provider.GetRequiredService<IChannelRepository>(),
-            provider.GetRequiredService<TeamAccess>(),
-            provider.GetRequiredService<ChannelRegistry>().GetConnector(ChannelType.Telegram),
-            provider.GetRequiredService<ITransactionalUnitOfWork>(),
-            provider.GetRequiredService<TimeProvider>()
-        ));
+        services.AddScoped<ChannelService>();
         services.AddScoped<ChannelBindingService>();
         services.AddScoped<DeliveryService>();
         services.AddSchedulerServices(configuration);

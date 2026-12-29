@@ -1,0 +1,65 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Reminders.Api.Infrastructure;
+
+namespace Reminders.Api;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApi(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
+    {
+        services.AddControllers(options => options.Conventions.Add(new ApiRouteConvention()))
+            .AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions));
+        services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
+
+        if (environment.IsDevelopment())
+            services.AddOpenApi();
+
+        var origins = GetAllowedOrigins(configuration, environment);
+        services.AddCors(options => options.AddDefaultPolicy(policy =>
+        {
+            if (origins.Length == 0)
+                return;
+
+            policy.WithOrigins(origins)
+                .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete)
+                .AllowAnyHeader()
+                .AllowCredentials();
+        }));
+
+        return services;
+    }
+
+    private static void ConfigureJson(JsonSerializerOptions options)
+    {
+        options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        options.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+    }
+
+    private static string[] GetAllowedOrigins(IConfiguration configuration, IHostEnvironment environment)
+    {
+        var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+            ?? (environment.IsDevelopment() ? ["http://localhost:5173"] : []);
+
+        for (var index = 0; index < origins.Length; index++)
+        {
+            if (!Uri.TryCreate(origins[index], UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+                || uri.UserInfo.Length != 0
+                || uri.AbsolutePath != "/"
+                || uri.Query.Length != 0
+                || uri.Fragment.Length != 0)
+            {
+                throw new InvalidOperationException(
+                    $"В Cors:AllowedOrigins:{index} укажите HTTP- или HTTPS-адрес без пути, параметров и данных входа.");
+            }
+
+            origins[index] = uri.GetLeftPart(UriPartial.Authority);
+        }
+
+        return origins;
+    }
+}
