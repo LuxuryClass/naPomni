@@ -1,5 +1,5 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Reminders.Api.Auth;
 using Reminders.Core.Dtos;
 using Reminders.Core.Services;
 
@@ -22,7 +22,7 @@ public sealed class ChannelsController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<ChannelTargetResponse>>> List(
         Guid teamId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var channels = await channelService.ListAsync(userId, teamId, cancellationToken);
@@ -33,7 +33,7 @@ public sealed class ChannelsController : ControllerBase
     public async Task<ActionResult<ChannelBindingResponse>> CreateBinding(
         Guid teamId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var binding = await channelService.CreateBindingAsync(userId, teamId, cancellationToken);
@@ -48,7 +48,7 @@ public sealed class ChannelsController : ControllerBase
     public async Task<ActionResult<ChannelBindingResponse>> CreateReplacement(
         Guid teamId, Guid targetId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var binding = await channelService.CreateReplacementAsync(
@@ -65,7 +65,7 @@ public sealed class ChannelsController : ControllerBase
     public async Task<ActionResult<ChannelBindingResponse>> CreateReconnection(
         Guid teamId, Guid targetId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var binding = await channelService.CreateReconnectionAsync(
@@ -83,7 +83,7 @@ public sealed class ChannelsController : ControllerBase
         Guid teamId,
         CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var status = await channelService.GetBindingStatusAsync(
@@ -99,7 +99,7 @@ public sealed class ChannelsController : ControllerBase
     public async Task<ActionResult<ChannelBindingStatusResponse>> GetBindingStatus(
         Guid teamId, Guid bindingId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var status = await channelService.GetBindingStatusAsync(
@@ -112,7 +112,7 @@ public sealed class ChannelsController : ControllerBase
     public async Task<IActionResult> CancelBinding(
         Guid teamId, Guid bindingId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         await channelService.CancelBindingAsync(userId, teamId, bindingId, cancellationToken);
@@ -123,20 +123,10 @@ public sealed class ChannelsController : ControllerBase
     public async Task<IActionResult> Remove(
         Guid teamId, Guid targetId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         await channelService.RemoveAsync(userId, teamId, targetId, cancellationToken);
         return NoContent();
-    }
-
-    // Временная мера
-    private bool TryGetUserId(out Guid userId)
-    {
-        userId = default;
-
-        return User.Identity?.IsAuthenticated == true
-            && Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId)
-            && userId != Guid.Empty;
     }
 }

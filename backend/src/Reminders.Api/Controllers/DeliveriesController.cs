@@ -1,5 +1,5 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Reminders.Api.Auth;
 using Reminders.Core.Services;
 
 namespace Reminders.Api.Controllers;
@@ -20,20 +20,10 @@ public sealed class DeliveriesController : ControllerBase
     public async Task<IActionResult> Retry(
         Guid teamId, Guid deliveryId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         await deliveryService.RetryAsync(userId, teamId, deliveryId, cancellationToken);
         return Accepted();
-    }
-
-    // Временная мера
-    private bool TryGetUserId(out Guid userId)
-    {
-        userId = default;
-
-        return User.Identity?.IsAuthenticated == true
-            && Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId)
-            && userId != Guid.Empty;
     }
 }

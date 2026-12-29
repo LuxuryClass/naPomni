@@ -1,6 +1,6 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Reminders.Api.Auth;
 using Reminders.Core.Dtos;
 using Reminders.Core.Services;
 
@@ -22,7 +22,7 @@ public sealed class RemindersController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<ReminderResponse>>> List(
         Guid teamId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var reminders = await reminderService.ListAsync(userId, teamId, cancellationToken);
@@ -33,7 +33,7 @@ public sealed class RemindersController : ControllerBase
     public async Task<ActionResult<ReminderResponse>> Get(
         Guid teamId, Guid reminderId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var reminder = await reminderService.GetAsync(userId, teamId, reminderId, cancellationToken);
@@ -44,7 +44,7 @@ public sealed class RemindersController : ControllerBase
     public async Task<ActionResult<ReminderResponse>> Create(
         Guid teamId, ReminderCreateRequest request, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var reminder = await reminderService.CreateAsync(userId, teamId, request, cancellationToken);
@@ -62,7 +62,7 @@ public sealed class RemindersController : ControllerBase
         ReminderUpdateRequest request,
         CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var reminder = await reminderService.UpdateAsync(
@@ -74,7 +74,7 @@ public sealed class RemindersController : ControllerBase
     public async Task<IActionResult> Delete(
         Guid teamId, Guid reminderId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         await reminderService.DeleteAsync(userId, teamId, reminderId, cancellationToken);
@@ -88,7 +88,7 @@ public sealed class RemindersController : ControllerBase
         ReminderCompletionRequest request,
         CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var occurrence = await reminderService.CompleteAsync(
@@ -103,7 +103,7 @@ public sealed class RemindersController : ControllerBase
         ReminderCompletionRequest request,
         CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var occurrence = await reminderService.ReopenAsync(
@@ -115,7 +115,7 @@ public sealed class RemindersController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<ReminderOccurrenceResponse>>> ListAll(
         [BindRequired] DateOnly date, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var occurrences = await reminderService.ListAllAsync(userId, date, cancellationToken);
@@ -129,7 +129,7 @@ public sealed class RemindersController : ControllerBase
         Guid? teamId,
         CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var occurrences = await reminderService.ListCalendarAsync(
@@ -141,20 +141,10 @@ public sealed class RemindersController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<ReminderOccurrenceResponse>>> ListArchive(
         Guid? teamId, CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
         var occurrences = await reminderService.ListArchiveAsync(userId, teamId, cancellationToken);
         return Ok(occurrences);
-    }
-
-    // Временная мера
-    private bool TryGetUserId(out Guid userId)
-    {
-        userId = default;
-
-        return User.Identity?.IsAuthenticated == true
-            && Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId)
-            && userId != Guid.Empty;
     }
 }
