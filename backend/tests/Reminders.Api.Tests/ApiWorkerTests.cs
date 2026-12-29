@@ -52,7 +52,7 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
             StartLocal = DateTime.SpecifyKind(fireAt, DateTimeKind.Unspecified),
             TimeZoneId = TimeZoneInfo.Utc.Id
         };
-        using var client = await factory.CreateAuthenticatedClientAsync(adminId, cancellationToken);
+        using var client = factory.CreateAuthenticatedClient(adminId);
         using var createResponse = await client.PostAsJsonAsync(
             $"/api/teams/{teamId}/reminders", reminder, cancellationToken);
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
@@ -107,7 +107,7 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
         const string chatTitle = "Команда в Telegram";
         var cancellationToken = TestContext.Current.CancellationToken;
         var (teamId, adminId) = await CreateTeamAsync(cancellationToken);
-        using var client = await factory.CreateAuthenticatedClientAsync(adminId, cancellationToken);
+        using var client = factory.CreateAuthenticatedClient(adminId);
         var channelsPath = $"/api/teams/{teamId}/channels";
 
         using var createResponse = await client.PostAsync(
@@ -180,7 +180,7 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
             StartLocal = DateTime.SpecifyKind(fireAt, DateTimeKind.Unspecified),
             TimeZoneId = TimeZoneInfo.Utc.Id
         };
-        using var client = await factory.CreateAuthenticatedClientAsync(adminId, cancellationToken);
+        using var client = factory.CreateAuthenticatedClient(adminId);
         using var createResponse = await client.PostAsJsonAsync(
             $"/api/teams/{teamId}/reminders", reminder, cancellationToken);
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);

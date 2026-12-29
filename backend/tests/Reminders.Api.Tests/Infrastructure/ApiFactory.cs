@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -45,24 +46,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await dbContext.Database.MigrateAsync(cancellationToken);
     }
 
-    public async Task<HttpClient> CreateAuthenticatedClientAsync(Guid userId, CancellationToken cancellationToken)
+    public HttpClient CreateClientWithCsrf()
     {
-        var client = CreateClient();
+        return CreateDefaultClient(new CsrfTokenHandler(), new CookieContainerHandler());
+    }
 
-        try
-        {
-            client.DefaultRequestHeaders.Add(TestUserIdHeader, userId.ToString("D"));
-            var csrf = Assert.IsType<CsrfTokenResponse>(await client.GetFromJsonAsync<CsrfTokenResponse>(
-                "/api/auth/csrf", cancellationToken));
-            Assert.False(string.IsNullOrWhiteSpace(csrf.Token));
-            client.DefaultRequestHeaders.Add(CsrfHeader, csrf.Token);
-            return client;
-        }
-        catch
-        {
-            client.Dispose();
-            throw;
-        }
+    public HttpClient CreateAuthenticatedClient(Guid userId)
+    {
+        var client = CreateClientWithCsrf();
+        client.DefaultRequestHeaders.Add(TestUserIdHeader, userId.ToString("D"));
+        return client;
     }
 
     protected override IHost CreateHost(IHostBuilder builder)
@@ -112,6 +105,33 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         finally
         {
             await container.DisposeAsync();
+        }
+    }
+
+    private sealed class CsrfTokenHandler : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Post || request.Method == HttpMethod.Put
+                || request.Method == HttpMethod.Patch || request.Method == HttpMethod.Delete)
+            {
+                using var tokenRequest = new HttpRequestMessage(
+                    HttpMethod.Get, new Uri(request.RequestUri!, "/api/auth/csrf"));
+                if (request.Headers.TryGetValues(TestUserIdHeader, out var userIds))
+                    tokenRequest.Headers.Add(TestUserIdHeader, userIds);
+
+                // Оба запроса проходят через один CookieContainerHandler.
+                using var tokenResponse = await base.SendAsync(tokenRequest, cancellationToken);
+                tokenResponse.EnsureSuccessStatusCode();
+                var csrf = Assert.IsType<CsrfTokenResponse>(await tokenResponse.Content
+                    .ReadFromJsonAsync<CsrfTokenResponse>(cancellationToken));
+                Assert.False(string.IsNullOrWhiteSpace(csrf.Token));
+                request.Headers.Remove(CsrfHeader);
+                request.Headers.Add(CsrfHeader, csrf.Token);
+            }
+
+            return await base.SendAsync(request, cancellationToken);
         }
     }
 
