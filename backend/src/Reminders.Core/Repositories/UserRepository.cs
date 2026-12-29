@@ -13,6 +13,11 @@ public class UserRepository : IUserRepository
         this.dbContext = dbContext;
     }
 
+    public Task<bool> IsActiveAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        return dbContext.Users.AnyAsync(user => user.Id == userId && user.DeactivatedAt == null, cancellationToken);
+    }
+
     public async Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken)
     {
         return await dbContext.Users

@@ -1,4 +1,5 @@
 using Reminders.Api;
+using Reminders.Api.Infrastructure;
 using Reminders.Core;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,8 +9,19 @@ builder.Services.AddApi(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
+app.UseStatusCodePages(context =>
+{
+    var httpContext = context.HttpContext;
+    var error = ApiErrorResponse.FromStatusCode(httpContext.Response.StatusCode);
+    return httpContext.Response.WriteAsJsonAsync(error, httpContext.RequestAborted);
+});
+
 app.UseRouting();
 app.UseCors();
+app.UseCookiePolicy();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
@@ -20,7 +32,7 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.MapControllers();
+app.MapControllers().RequireAuthorization();
 app.Run();
 
 public partial class Program { }

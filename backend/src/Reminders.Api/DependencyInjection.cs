@@ -1,5 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
+using Reminders.Api.Auth;
 using Reminders.Api.Infrastructure;
 
 namespace Reminders.Api;
@@ -11,8 +14,22 @@ public static class DependencyInjection
         IConfiguration configuration,
         IHostEnvironment environment)
     {
-        services.AddControllers(options => options.Conventions.Add(new ApiRouteConvention()))
-            .AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions));
+        services.AddExceptionHandler<AppExceptionHandler>();
+        services.AddProblemDetails();
+        services.AddCookieAuth(environment);
+
+        services.AddControllers(ConfigureControllers)
+            .AddJsonOptions(options =>
+            {
+                options.AllowInputFormatterExceptionMessages = false;
+                ConfigureJson(options.JsonSerializerOptions);
+            })
+            .ConfigureApiBehaviorOptions(options =>
+            {
+                options.SuppressMapClientErrors = true;
+                options.InvalidModelStateResponseFactory = context =>
+                    new BadRequestObjectResult(ApiErrorResponse.FromModelState(context.ModelState));
+            });
         services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
 
         if (environment.IsDevelopment())
@@ -31,6 +48,21 @@ public static class DependencyInjection
         }));
 
         return services;
+    }
+
+    private static void ConfigureControllers(MvcOptions options)
+    {
+        options.Conventions.Add(new ApiRouteConvention());
+        options.Filters.Add<CsrfFilter>();
+        options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
+
+        var messages = options.ModelBindingMessageProvider;
+        messages.SetAttemptedValueIsInvalidAccessor((_, _) => "Некорректное значение.");
+        messages.SetNonPropertyAttemptedValueIsInvalidAccessor(_ => "Некорректное значение.");
+        messages.SetUnknownValueIsInvalidAccessor(_ => "Некорректное значение.");
+        messages.SetNonPropertyUnknownValueIsInvalidAccessor(() => "Некорректное значение.");
+        messages.SetValueMustNotBeNullAccessor(_ => "Укажите значение.");
+        messages.SetMissingBindRequiredValueAccessor(_ => "Укажите значение.");
     }
 
     private static void ConfigureJson(JsonSerializerOptions options)
