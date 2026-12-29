@@ -148,6 +148,7 @@ public sealed class RemindersController : ControllerBase
         return Ok(occurrences);
     }
 
+    // Временная мера
     private bool TryGetUserId(out Guid userId)
     {
         userId = default;
