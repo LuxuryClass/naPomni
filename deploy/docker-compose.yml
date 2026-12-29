@@ -1,4 +1,13 @@
-﻿name: reminders
+name: reminders
+
+x-database: &database
+  databaseUrl: "Host=postgres;Port=5432;Database=reminders;Username=reminders"
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+
+x-app: &app
+  <<: *database
+  DOTNET_ENVIRONMENT: Development
+  Telegram__BotToken: ${Telegram__BotToken:-}
 
 services:
   postgres:
@@ -7,29 +16,40 @@ services:
     environment:
       POSTGRES_DB: reminders
       POSTGRES_USER: reminders
-      POSTGRES_PASSWORD: reminders
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U reminders -d reminders"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U reminders -d reminders"]
       interval: 5s
       timeout: 3s
       retries: 10
 
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}-api:local
+    pull_policy: never
+    entrypoint: ["/app/efbundle"]
+    environment: *database
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
+    image: ${COMPOSE_PROJECT_NAME}-api:local
     build:
       context: ..
       dockerfile: deploy/Dockerfile.api
     restart: unless-stopped
-    environment:
-      databaseUrl: "Host=postgres;Port=5432;Database=reminders;Username=reminders;Password=reminders"
+    environment: *app
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    volumes:
+      - api_keys:/home/app/.aspnet/DataProtection-Keys
 
   worker:
     build:
@@ -37,10 +57,12 @@ services:
       dockerfile: deploy/Dockerfile.worker
     restart: unless-stopped
     environment:
-      databaseUrl: "Host=postgres;Port=5432;Database=reminders;Username=reminders;Password=reminders"
+      <<: *app
+      App__BaseUrl: ${App__BaseUrl:-http://localhost:5173}
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:
+  api_keys:

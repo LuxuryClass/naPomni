@@ -1,6 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
+COPY deploy/nuget/ /tmp/nuget/
+RUN if ls /tmp/nuget/*.nupkg >/dev/null 2>&1; then \
+        dotnet nuget remove source nuget.org && dotnet nuget add source /tmp/nuget --name local; \
+    fi
+
 COPY backend/global.json backend/Directory.Build.props backend/Directory.Packages.props ./
 COPY backend/src/Reminders.Core/Reminders.Core.csproj src/Reminders.Core/
 COPY backend/src/Reminders.Worker/Reminders.Worker.csproj src/Reminders.Worker/

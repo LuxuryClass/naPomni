@@ -13,36 +13,41 @@ npm run dev
 Откройте адрес, который выведет Vite (обычно http://localhost:5173). Для сборки используйте `npm run build`, для просмотра сборки - `npm run preview`.
 
 ## Запуск серверной части
-Понадобятся .NET SDK 10.0 или новее и Docker с Docker Compose. Команды ниже выполняются в PowerShell из корня проекта.
+Для локального запуска понадобится Docker с Docker Compose. Из корня проекта перейдите в каталог `deploy`. При первом запуске создайте файл настроек, если его ещё нет.
 
-1. Запустите PostgreSQL:
+```powershell
+Set-Location deploy
+if (!(Test-Path .env)) {
+    Copy-Item .env.example .env
+}
+```
 
-   ```powershell
-   docker compose -f deploy/docker-compose.yml up -d postgres
-   ```
+Заполните `deploy/.env`. В Git попадает только шаблон `.env.example`.
 
-   База будет доступна на `localhost:5433`; имя базы, пользователь и пароль - `reminders`.
+- `POSTGRES_PASSWORD` — пароль локальной базы. Для существующего тома `pgdata` укажите действующий пароль. Изменение файла не меняет пароль в созданной базе.
+- `Telegram__BotToken` — токен отдельного тестового бота. Не используйте бота, которого уже опрашивает Worker на Railway. Без токена в Development работает только планировщик. Доставки остаются в очереди до включения отправки, привязка чата недоступна.
+- `App__BaseUrl` — адрес интерфейса для ссылок в сообщениях. По умолчанию используется `http://localhost:5173`. Чтобы открывать ссылки с другого устройства, укажите доступный ему адрес.
 
-2. В том же терминале задайте строку подключения и запустите API:
+Из каталога `deploy` запустите серверную часть и проверьте состояние контейнеров.
 
-   ```powershell
-   $env:databaseUrl = 'Host=localhost;Port=5433;Database=reminders;Username=reminders;Password=reminders'
-   dotnet run --project backend/src/Reminders.Api --no-launch-profile --urls http://localhost:49815
-   ```
+```powershell
+docker compose up --build -d
+docker compose ps -a
+```
 
-3. В отдельном терминале задайте ту же строку подключения и запустите worker:
+Когда PostgreSQL готов, контейнер `migrate` применяет миграции EF Core. Код завершения `Exited (0)` означает успех. Затем запускаются API и Worker. Если миграция завершилась с ошибкой, проверьте `docker compose logs migrate`. После изменения `.env` выполните `docker compose up -d`.
 
-   ```powershell
-   $env:databaseUrl = 'Host=localhost;Port=5433;Database=reminders;Username=reminders;Password=reminders'
-   dotnet run --project backend/src/Reminders.Worker
-   ```
+PostgreSQL доступен на `localhost:5433`, база и пользователь — `reminders`. API доступен на `http://localhost:8080`. Интерфейс запускается отдельно. Чтобы использовать порт `49815` из текущей настройки прокси Vite, укажите `API_PORT=49815` в `deploy/.env`, если порт свободен.
 
-Vite пересылает запросы фронтенда с префиксом `/api` на `http://localhost:49815`, убирая этот префикс. Например, запрос `/api/users/me` попадёт на `http://localhost:49815/users/me`.
+Для остановки выполните `docker compose down`. База и локальные ключи Data Protection сохраняются в томах `pgdata` и `api_keys`. Команда с параметром `-v` удаляет оба тома. В Development ключи хранятся без шифрования, поэтому используйте только тестовые данные.
 
-Остановите API и worker с помощью `Ctrl+C`, а PostgreSQL — командой `docker compose -f deploy/docker-compose.yml down` из корня проекта. Данные базы сохраняются в Docker volume.
+При недоступности NuGet можно положить полный набор пакетов `.nupkg` для проектов, dotnet-ef и сборки EF bundle в `deploy/nuget/`. Пока там есть пакеты, Docker использует только этот каталог. Чтобы вернуться к nuget.org, уберите из него пакеты. Локальный кеш в Git не попадает.
+
+### Railway
+На Railway задайте переменные окружения сервисов отдельно. API и Worker получают `databaseUrl` и `Telegram__BotToken`. Worker также получает `App__BaseUrl` с адресом развёрнутого интерфейса. Для API задайте `DataProtection__CertificateBase64` и `DataProtection__CertificatePassword` для защиты ключей в PostgreSQL. В качестве команды перед развёртыванием API используйте `/app/efbundle`. Локальный Compose эти настройки Railway не изменяет.
 
 ## Состояние проекта
 Для демонстрационного входа достаточно запустить интерфейс на localhost. Нажмите «Создать аккаунт» и укажите почту и тестовый пароль от 8 до 100 символов. Демоаккаунт хранится в браузере, сессия действует в текущей вкладке. Выйти можно из «Настроек». 
-Серверная часть и отправка уведомлений находятся в разработке: контроллеры API и фоновые задания пока не реализованы. В `deploy/docker-compose.yml` подготовлена конфигурация PostgreSQL, API и worker; интерфейс в неё не входит.
+Контроллеры API ещё в разработке. Worker запускает планировщик, диспетчер отправки и обработчик обновлений Telegram.
 
 Проект состоит из `frontend` (React, TypeScript, Vite), `backend` (.NET) и `deploy` (Docker Compose). Описание планируемой архитектуры находится в `docs/backend-architecture.txt`.

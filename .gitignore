@@ -8,6 +8,8 @@ AGENTS.md
 !.env.example
 *.key
 *.pem
+*.pfx
+*.p12
 appsettings.*.local.json
 secrets.json
 

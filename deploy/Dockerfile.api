@@ -1,6 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
+COPY deploy/nuget/ /tmp/nuget/
+RUN if ls /tmp/nuget/*.nupkg >/dev/null 2>&1; then \
+        dotnet nuget remove source nuget.org && dotnet nuget add source /tmp/nuget --name local; \
+    fi
+
 COPY backend/.config/ .config/
 COPY backend/global.json backend/Directory.Build.props backend/Directory.Packages.props ./
 COPY backend/src/Reminders.Core/Reminders.Core.csproj src/Reminders.Core/
@@ -14,7 +19,7 @@ RUN dotnet publish src/Reminders.Api/Reminders.Api.csproj -c Release -o /app --n
 RUN databaseUrl='Host=localhost;Database=design_time;Username=design_time' dotnet ef migrations bundle \
       --project src/Reminders.Core \
       --startup-project src/Reminders.Api \
-      --self-contained -r linux-x64 \
+      --configuration Release --no-build \
       -o /app/efbundle
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
@@ -22,5 +27,8 @@ WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys \
+    && chown "$APP_UID" /home/app/.aspnet/DataProtection-Keys \
+    && chmod 700 /home/app/.aspnet/DataProtection-Keys
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Reminders.Api.dll"]

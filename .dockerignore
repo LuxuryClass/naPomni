@@ -5,7 +5,17 @@
 **/obj/
 **/*.user
 **/.env
+**/.env.*
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
+**/secrets.json
+**/appsettings.*.local.json
 frontend/
 docs/
 backend/docs/
 backend/tests/
+deploy/nuget/*
+!deploy/nuget/.gitignore
+!deploy/nuget/*.nupkg
