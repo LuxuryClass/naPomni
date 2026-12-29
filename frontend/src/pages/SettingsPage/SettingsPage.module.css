@@ -1,10 +1,23 @@
 .settings {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: clamp(240px, 16.5vw, 317px) minmax(0, 808px);
+  grid-template-rows: minmax(0, 1fr);
   gap: clamp(32px, 3.85vw, 74px);
   margin: 38px 0 0;
   padding-bottom: 12px;
 }
+
+.menu,
+.content {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.menu::-webkit-scrollbar,
+.content::-webkit-scrollbar { display: none; }
 
 .settings h1,
 .settings h2 {
@@ -40,13 +53,14 @@
 
 .menu button:hover { background: var(--rail); }
 .menu button[aria-current] {
-  background: #e8f3ff;
+  background: var(--accent-bg);
   color: var(--accent);
 }
 
 .content {
   min-width: 0;
-  padding: 28px 0 12px;
+  margin-inline: -3px;
+  padding: 28px 3px 12px;
   font-size: 20px;
   line-height: 26px;
 }
@@ -71,7 +85,7 @@
 }
 
 .row p, .hint {
-  color: #95989f;
+  color: var(--text-hint);
   font-size: 16px;
   line-height: 20px;
   margin-top: 6px;
@@ -96,8 +110,12 @@
 .warning { margin: 16px 0; font-size: 18px; }
 
 @media (max-width: 1100px) {
-  .settings { display: block; }
-  .menu { flex-flow: row wrap; padding: 0; border: none; }
+  .settings {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0;
+  }
+  .menu { flex-flow: row wrap; max-height: 45vh; padding: 0; border: none; }
   .menu h1 { width: 100%; }
   .menu button { height: 48px; gap: 8px; }
 }

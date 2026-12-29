@@ -36,11 +36,10 @@ export function SettingsPage() {
   const reset = () => setDraft({ name: user.name, lastName: user.lastName });
   const { confirmExit, requestAction, stay, leave } = useUnsavedChanges(dirty, reset);
 
-  function switchSection(item: typeof section) {
-    if (item === section) return;
+  function leaveProfile(action: () => void) {
     requestAction(() => {
       reset();
-      setSection(item);
+      action();
     });
   }
 
@@ -50,7 +49,7 @@ export function SettingsPage() {
         <h1>Настройки</h1>
         {sections.map(item => (
           <button key={item.title} type="button" aria-current={section === item ? 'true' : undefined}
-            onClick={() => switchSection(item)}>
+            onClick={() => item !== section && leaveProfile(() => setSection(item))}>
             <item.icon align="none" />
             {item.title}
           </button>
@@ -62,7 +61,7 @@ export function SettingsPage() {
           <ThemeContext.Provider value={settingsTheme}>
             <ProfileForm draft={draft} onChange={setDraft} dirty={dirty} onCancel={reset} />
             <PasswordSection />
-            <AccountSection requestAction={requestAction} />
+            <AccountSection requestAction={leaveProfile} />
           </ThemeContext.Provider>
         )}
       </section>

@@ -1,8 +1,22 @@
-import { Outlet, useLoaderData } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Outlet, useLoaderData, useRevalidator } from 'react-router-dom';
+import { currentUser } from '../api/auth';
 import { LoginPage } from '../pages/LoginPage/LoginPage';
 import type { UserProfile } from '../types';
 
 export function RequireAuth() {
   const user = useLoaderData<UserProfile | null>();
+  const { revalidate } = useRevalidator();
+
+  useEffect(() => {
+    if (!user) return;
+    // Аккаунт может быть деактивирован в другой вкладке.
+    function checkSession() {
+      if (!currentUser()) void revalidate();
+    }
+    window.addEventListener('storage', checkSession);
+    return () => window.removeEventListener('storage', checkSession);
+  }, [user, revalidate]);
+
   return user ? <Outlet context={user} /> : <LoginPage />;
 }

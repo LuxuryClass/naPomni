@@ -1,5 +1,6 @@
 import type { UserProfile } from '../types';
 import { DEMO_ADMIN } from '../mocks';
+import { getDeactivationPlan, leaveSharedTeams, type DeactivationPlan } from './teams';
 
 const sessionKey = 'napomni.demo.session';
 const accountKey = (email: string) => 'napomni.demo.account.' + email;
@@ -10,6 +11,7 @@ interface DemoAccount {
   hash: string;
   name?: string;
   lastName?: string;
+  deactivated?: boolean;
 }
 
 async function passwordHash(password: string, salt: string) {
@@ -27,13 +29,16 @@ function currentAccount() {
   const stored = localStorage.getItem(accountKey(email));
   if (!stored) return null;
   const account: DemoAccount = JSON.parse(stored);
+  if (account.deactivated) return null;
   return { email, account };
 }
 
 export function currentUser(): UserProfile | null {
   const session = currentAccount();
-  if (!session) return null;
-  const { email, account } = session;
+  return session ? toProfile(session.email, session.account) : null;
+}
+
+function toProfile(email: string, account: DemoAccount): UserProfile {
   return {
     id: account.id,
     email,
@@ -68,7 +73,7 @@ export async function authenticate(mode: 'login' | 'register', inputEmail: strin
   } else {
     const stored = localStorage.getItem(key);
     const account: DemoAccount | null = stored ? JSON.parse(stored) : null;
-    if (!account || await passwordHash(password, account.salt) !== account.hash) {
+    if (!account || account.deactivated || await passwordHash(password, account.salt) !== account.hash) {
       throw new Error('Неверная почта или пароль.');
     }
   }
@@ -77,6 +82,28 @@ export async function authenticate(mode: 'login' | 'register', inputEmail: strin
 
 export function logout() {
   sessionStorage.removeItem(sessionKey);
+}
+
+export function deactivateAccount(plan: DeactivationPlan): DeactivationPlan | null {
+  const session = currentAccount();
+  if (!session || session.account.id !== plan.userId) throw new Error('Войдите в аккаунт.');
+  const user = toProfile(session.email, session.account);
+  const current = getDeactivationPlan(user);
+  const confirmed = new Map(plan.transfers.map(t => [t.teamId, t.successor.userId]));
+  if (current.blocked.length || current.transfers.length !== confirmed.size ||
+      current.transfers.some(t => confirmed.get(t.teamId) !== t.successor.userId)) {
+    return current;
+  }
+  const key = accountKey(user.email);
+  localStorage.setItem(key, JSON.stringify({ ...session.account, deactivated: true }));
+  try {
+    leaveSharedTeams(user, current);
+  } catch (error) {
+    localStorage.setItem(key, JSON.stringify(session.account));
+    throw error;
+  }
+  logout();
+  return null;
 }
 
 export async function changePassword(current: string, next: string): Promise<boolean> {

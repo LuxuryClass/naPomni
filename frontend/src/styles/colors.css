@@ -6,11 +6,16 @@
   --border: #E3E6EA;
   --text: #000000E0;
   --text-secondary: #696969;
+  --text-hint: #95989F;
+  --readonly-bg: #EDEDED;
+  --readonly-text: #555555;
   --muted: #A4A4A4;
   --on-color: #FFFFFF;
 
   /* Интерактив */
   --accent: #2291FF;
+  --accent-bg: #E8F3FF;
+  --danger: #FA3B40;
   --accent-hover: #147DE6;
   --accent-pressed: #1069C4;
   --hover: #E7E9EE;
@@ -49,6 +54,10 @@
   --k-color-shape-bold-accent: var(--accent);
   --k-color-shape-bold-accent-hover: var(--accent-hover);
   --k-color-shape-bold-accent-pressed: var(--accent-pressed);
+}
+
+.kontur-danger {
+  --k-color-shape-bold-danger: var(--danger);
 }
 
 .reminder-primary {

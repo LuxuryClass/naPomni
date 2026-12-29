@@ -24,7 +24,7 @@ function demoTeams(user: UserProfile): StoredTeam[] {
   }));
 }
 
-export function fetchTeams(user: UserProfile): Team[] {
+export function fetchTeams(user: UserProfile, strict = false): Team[] {
   const teams = new Map(demoTeams(user).map(team => [team.id, team]));
   try {
     for (const team of readTeams(user.id)) {
@@ -41,6 +41,7 @@ export function fetchTeams(user: UserProfile): Team[] {
       }
     }
   } catch (error) {
+    if (strict) throw error;
     console.error('Не удалось загрузить локальные команды', error);
   }
   return [...teams.values()];
@@ -133,6 +134,38 @@ function readShared(): SharedTeam[] {
 function saveShared(team: SharedTeam) {
   const others = readShared().filter(item => item.id !== team.id);
   localStorage.setItem(sharedKey, JSON.stringify([...others, team]));
+}
+
+export function getDeactivationPlan(user: UserProfile) {
+  const blocked: Team[] = [];
+  const transfers: { teamId: string; name: string; successor: TeamMember }[] = [];
+  for (const team of fetchTeams(user, true)) {
+    const others = teamMembers(user, team).filter(member => member.userId !== user.id);
+    if (others.some(member => isAdmin(member.role))) continue;
+    // В деморежиме joinTeam добавляет участников в порядке вступления.
+    if (!others.length) blocked.push(team);
+    else if (isAdmin(team.role)) transfers.push({ teamId: team.id, name: team.name, successor: others[0] });
+  }
+  return { userId: user.id, blocked, transfers };
+}
+
+export type DeactivationPlan = ReturnType<typeof getDeactivationPlan>;
+
+export function leaveSharedTeams(user: UserProfile, plan: DeactivationPlan) {
+  const shared = readShared();
+  let changed = false;
+  for (const team of shared) {
+    if (team.hidden || !team.members.some(member => member.userId === user.id)) continue;
+    changed = true;
+    const transfer = plan.transfers.find(item => item.teamId === team.id);
+    team.members = team.members.filter(member => member.userId !== user.id);
+    team.removed.push(user.id);
+    for (const member of team.members) {
+      if (member.userId === transfer?.successor.userId) member.role = 'Admin';
+    }
+    if (!team.members.some(member => isAdmin(member.role))) throw new Error('В команде должен остаться администратор.');
+  }
+  if (changed) localStorage.setItem(sharedKey, JSON.stringify(shared));
 }
 
 export function requireTeamPermission(user: UserProfile | null, teamId: string, permission: TeamPermission) {

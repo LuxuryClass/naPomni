@@ -1,3 +1,22 @@
-.danger {
-  --k-color-shape-bold-danger: #fa3b40;
+.deactivate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 52px 0 14px;
+  font-size: 18px;
+  background: transparent;
+  border: none;
+  color: var(--danger);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.deactivate:hover { color: var(--urgent); }
+.consequences {
+  display: grid;
+  gap: 12px;
+  font-size: 18px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }

@@ -34,8 +34,8 @@
   gap: 8px;
   padding: 0 10px;
   height: 52px;
-  background: #ededed;
-  color: #555;
+  background: var(--readonly-bg);
+  color: var(--readonly-text);
   border-radius: 3px;
 }
 
