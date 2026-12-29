@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
 using Reminders.Core.Database;
 using Reminders.Core.Dtos;
 using Reminders.Core.Exceptions;
@@ -15,6 +16,7 @@ public sealed class TeamService
     private const int InviteLifetimeDays = 7;
     private const string TeamNotFoundMessage = "Команда не найдена.";
     private const string InvalidInviteMessage = "Ссылка-приглашение недействительна или срок её действия истёк.";
+    private const string InviteProtectionUnavailableMessage = "Защита приглашений временно недоступна. Попробуйте позже.";
 
     private readonly ITeamRepository teamRepository;
     private readonly IUserRepository userRepository;
@@ -22,6 +24,7 @@ public sealed class TeamService
     private readonly ITransactionalUnitOfWork unitOfWork;
     private readonly TimeProvider timeProvider;
     private readonly SecretProtector? secretProtector;
+    private readonly ILogger<TeamService>? logger;
 
     public TeamService(
         ITeamRepository teamRepository,
@@ -29,7 +32,8 @@ public sealed class TeamService
         TeamAccess teamAccess,
         ITransactionalUnitOfWork unitOfWork,
         TimeProvider timeProvider,
-        SecretProtector? secretProtector = null)
+        SecretProtector? secretProtector = null,
+        ILogger<TeamService>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(teamRepository);
         ArgumentNullException.ThrowIfNull(userRepository);
@@ -43,6 +47,7 @@ public sealed class TeamService
         this.unitOfWork = unitOfWork;
         this.timeProvider = timeProvider;
         this.secretProtector = secretProtector;
+        this.logger = logger;
     }
 
     public async Task<TeamResponse> CreateAsync(Guid userId, TeamCreateRequest request, CancellationToken cancellationToken)
@@ -133,7 +138,7 @@ public sealed class TeamService
         await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
 
         var token = SecretTokens.Generate();
-        var protectedToken = RequireProtector().Protect(teamId, token);
+        var protectedToken = ProtectInviteToken(teamId, token);
         var expiresAt = timeProvider.GetUtcNow().UtcDateTime.AddDays(InviteLifetimeDays);
         expiresAt = expiresAt.AddTicks(-(expiresAt.Ticks % TimeSpan.TicksPerMicrosecond));
         await teamRepository.SetInviteAsync(
@@ -173,21 +178,27 @@ public sealed class TeamService
             };
         }
 
+        var protector = RequireProtector();
         if (string.IsNullOrWhiteSpace(team.ProtectedInviteToken))
             throw InviteTokenUnavailable();
 
         string token;
         try
         {
-            token = RequireProtector().Unprotect(team.Id, team.ProtectedInviteToken);
+            token = protector.Unprotect(team.Id, team.ProtectedInviteToken);
         }
         catch (CryptographicException exception)
         {
+            logger?.LogWarning("Не удалось расшифровать приглашение команды {TeamId}.", team.Id);
             throw InviteTokenUnavailable(exception);
         }
 
-        if (!string.Equals(SecretTokens.Hash(token), team.InviteTokenHash, StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(token)
+            || !string.Equals(SecretTokens.Hash(token), team.InviteTokenHash, StringComparison.Ordinal))
+        {
+            logger?.LogWarning("Токен приглашения команды {TeamId} не соответствует сохранённому хешу.", team.Id);
             throw InviteTokenUnavailable();
+        }
 
         return TeamInviteResponse.Active(team.Id, token, expiresAt);
     }
@@ -318,10 +329,27 @@ public sealed class TeamService
             throw new NotFoundException(InvalidInviteMessage);
     }
 
+    private string ProtectInviteToken(Guid teamId, string token)
+    {
+        var protector = RequireProtector();
+        try
+        {
+            return protector.Protect(teamId, token);
+        }
+        catch (CryptographicException exception)
+        {
+            logger?.LogError("Не удалось зашифровать приглашение команды {TeamId}.", teamId);
+            throw new ConflictException(ErrorCodes.InviteTokenUnavailable, InviteProtectionUnavailableMessage, exception);
+        }
+    }
+
     private SecretProtector RequireProtector()
     {
-        return secretProtector
-            ?? throw new InvalidOperationException("Для защиты приглашений задайте DataProtection__CertificateBase64.");
+        if (secretProtector is not null)
+            return secretProtector;
+
+        logger?.LogError("SecretProtector не зарегистрирован. Проверьте настройку DataProtection__CertificateBase64.");
+        throw new ConflictException(ErrorCodes.InviteTokenUnavailable, InviteProtectionUnavailableMessage);
     }
 
     private static ConflictException InviteTokenUnavailable(Exception? exception = null)

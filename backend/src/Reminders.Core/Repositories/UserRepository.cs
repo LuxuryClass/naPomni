@@ -35,7 +35,7 @@ public class UserRepository : IUserRepository
     public async Task<User?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken)
     {
         return await dbContext.Users
-            .AsTracking()
+            .AsNoTracking()
             .SingleOrDefaultAsync(user => user.Email == normalizedEmail, cancellationToken);
     }
 

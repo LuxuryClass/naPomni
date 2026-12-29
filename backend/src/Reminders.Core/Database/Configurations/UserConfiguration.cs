@@ -18,10 +18,12 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(ValidationLimits.EmailMaxLength);
 
         builder.Property(user => user.FirstName)
-            .HasMaxLength(ValidationLimits.FirstNameMaxLength);
+            .HasMaxLength(ValidationLimits.FirstNameMaxLength)
+            .IsConcurrencyToken();
 
         builder.Property(user => user.LastName)
-            .HasMaxLength(ValidationLimits.LastNameMaxLength);
+            .HasMaxLength(ValidationLimits.LastNameMaxLength)
+            .IsConcurrencyToken();
 
         builder.Property(user => user.PasswordHash)
             .IsConcurrencyToken();
