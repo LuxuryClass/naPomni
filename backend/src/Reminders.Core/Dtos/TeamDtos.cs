@@ -54,7 +54,19 @@ public class TeamInvitePreviewResponse
 
 public class TeamInviteResponse
 {
-    public Guid TeamId { get; set; }
-    public string Token { get; set; } = null!;
-    public DateTime ExpiresAt { get; set; }
+    public required Guid TeamId { get; init; }
+    public required TeamInviteStatus Status { get; init; }
+    public string? Token { get; init; }
+    public DateTime? ExpiresAt { get; init; }
+
+    internal static TeamInviteResponse Active(Guid teamId, string token, DateTime expiresAt)
+    {
+        return new TeamInviteResponse
+        {
+            TeamId = teamId,
+            Status = TeamInviteStatus.Active,
+            Token = token,
+            ExpiresAt = expiresAt
+        };
+    }
 }

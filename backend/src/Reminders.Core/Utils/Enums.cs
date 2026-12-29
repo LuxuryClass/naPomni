@@ -49,3 +49,10 @@ public enum MemberRole
     Member,
     Admin
 }
+
+public enum TeamInviteStatus
+{
+    None,
+    Active,
+    Expired
+}

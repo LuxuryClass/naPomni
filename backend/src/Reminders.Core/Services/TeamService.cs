@@ -135,6 +135,7 @@ public sealed class TeamService
         var token = SecretTokens.Generate();
         var protectedToken = RequireProtector().Protect(teamId, token);
         var expiresAt = timeProvider.GetUtcNow().UtcDateTime.AddDays(InviteLifetimeDays);
+        expiresAt = expiresAt.AddTicks(-(expiresAt.Ticks % TimeSpan.TicksPerMicrosecond));
         await teamRepository.SetInviteAsync(
             teamId,
             SecretTokens.Hash(token),
@@ -143,7 +144,7 @@ public sealed class TeamService
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return new TeamInviteResponse { TeamId = teamId, Token = token, ExpiresAt = expiresAt };
+        return TeamInviteResponse.Active(teamId, token, expiresAt);
     }
 
     public async Task<TeamInviteResponse> GetInviteAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
@@ -152,9 +153,25 @@ public sealed class TeamService
         var team = await LockTeamAsync(teamId, cancellationToken);
         await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
 
-        if (team.InviteExpiresAt is not DateTime expiresAt
-            || expiresAt <= timeProvider.GetUtcNow().UtcDateTime)
-            throw new NotFoundException("У команды нет действующего приглашения.");
+        var response = BuildInviteResponse(team);
+        await transaction.CommitAsync(cancellationToken);
+        return response;
+    }
+
+    private TeamInviteResponse BuildInviteResponse(Team team)
+    {
+        if (team.InviteExpiresAt is not DateTime expiresAt)
+            return new TeamInviteResponse { TeamId = team.Id, Status = TeamInviteStatus.None };
+
+        if (expiresAt <= timeProvider.GetUtcNow().UtcDateTime)
+        {
+            return new TeamInviteResponse
+            {
+                TeamId = team.Id,
+                Status = TeamInviteStatus.Expired,
+                ExpiresAt = expiresAt
+            };
+        }
 
         if (string.IsNullOrWhiteSpace(team.ProtectedInviteToken))
             throw InviteTokenUnavailable();
@@ -162,7 +179,7 @@ public sealed class TeamService
         string token;
         try
         {
-            token = RequireProtector().Unprotect(teamId, team.ProtectedInviteToken);
+            token = RequireProtector().Unprotect(team.Id, team.ProtectedInviteToken);
         }
         catch (CryptographicException exception)
         {
@@ -172,8 +189,7 @@ public sealed class TeamService
         if (!string.Equals(SecretTokens.Hash(token), team.InviteTokenHash, StringComparison.Ordinal))
             throw InviteTokenUnavailable();
 
-        await transaction.CommitAsync(cancellationToken);
-        return new TeamInviteResponse { TeamId = teamId, Token = token, ExpiresAt = expiresAt };
+        return TeamInviteResponse.Active(team.Id, token, expiresAt);
     }
 
     public async Task<TeamInvitePreviewResponse> GetInvitePreviewAsync(
