@@ -1,19 +1,21 @@
 import { useMemo, useRef, useState } from 'react';
-import { generatePath, Link, Outlet, useNavigate, useOutletContext, useParams } from 'react-router-dom';
-import { Toast } from '@skbkontur/react-ui';
+import { generatePath, Link, Outlet, useMatch, useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import { Button, Toast } from '@skbkontur/react-ui';
+import { errorMessage } from '../../api/client';
 import { useTeams } from '../../hooks/useTeams';
 import { useReminders } from '../../hooks/useReminders';
 import { ROUTES } from '../../routes';
-import type { UserProfile } from '../../types';
+import type { Team, UserProfile } from '../../types';
 import { TeamFormModal } from '../teams/TeamFormModal';
 import { Sidebar } from './Sidebar/Sidebar';
 import s from './AppLayout.module.css';
 
 export type ReminderView = 'active' | 'archive';
+const emptyTeams: Team[] = [];
 
 interface LayoutContext {
   user: UserProfile;
-  teams: ReturnType<typeof useTeams>['teams'];
+  teams: Team[];
   updateTeam: ReturnType<typeof useTeams>['updateTeam'];
   reminders: ReturnType<typeof useReminders>;
   show: (text: string) => void;
@@ -33,9 +35,11 @@ export function useAppLayout() {
 export function AppLayout() {
   const user = useOutletContext<UserProfile>();
   const navigate = useNavigate();
+  const settings = useMatch(ROUTES.settings);
   const { teamId } = useParams();
-  const { teams, createTeam, updateTeam } = useTeams(user);
-  const reminders = useReminders();
+  const { state, reload, createTeam, updateTeam } = useTeams(user);
+  const teams = !state.loading && state.ok ? state.data : emptyTeams;
+  const reminders = useReminders(teams);
   const [creatingTeam, setCreatingTeam] = useState(false);
   const toast = useRef<Toast>(null);
   const [query, setQuery] = useState('');
@@ -53,24 +57,24 @@ export function AppLayout() {
     return counts;
   }, [reminders.items]);
 
-  if (teamId && !teams.some(team => team.id === teamId)) {
-    return <main className={s.content}><h1>Команда не найдена</h1><Link to={ROUTES.main}>Все напоминания</Link></main>;
-  }
-
   const context: LayoutContext = { user, teams, updateTeam, reminders, show, query, setQuery, view, setView };
 
   return (
     <div className={s.app} data-modal-open={creatingTeam}>
       <Sidebar teams={teams} user={user} reminderCountsByTeam={reminderCountsByTeam}
-        onCreateTeam={() => setCreatingTeam(true)} />
+        onCreateTeam={!state.loading && state.ok ? () => setCreatingTeam(true) : undefined} />
       <main className={s.content}>
-        <Outlet context={context} />
+        {settings ? <Outlet context={context} /> : state.loading ? <p>Загружаем команды…</p> : !state.ok ? (
+          <p role="alert">{errorMessage(state.error, 'Не удалось загрузить команды.')} <Button onClick={reload}>Повторить</Button></p>
+        ) : teamId && !teams.some(team => team.id === teamId) ? (
+          <><h1>Команда не найдена</h1><Link to={ROUTES.main}>Все напоминания</Link></>
+        ) : <Outlet context={context} />}
       </main>
       {creatingTeam && (
         <TeamFormModal
           onClose={() => setCreatingTeam(false)}
-          onSave={draft => {
-            const team = createTeam(draft);
+          onSave={async draft => {
+            const team = await createTeam(draft);
             setCreatingTeam(false);
             setQuery('');
             setView('active');

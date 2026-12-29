@@ -71,7 +71,7 @@ export function MainPage() {
         <div className={s.headerTop}>
           <h1 title={activeTeam?.name}>{activeTeam?.name ?? 'Все напоминания'}</h1>
           <div className={s.spacer} />
-          <Button className="kontur-accent" size="medium" use="accent" icon={<IconPlusRegular16 />} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
+          <Button className="kontur-accent" size="medium" use="accent" icon={<IconPlusRegular16 />} disabled={!teams.length} onClick={openCreate}><span className={s.createLabel}>Создать напоминание</span></Button>
         </div>
         <div className={s.search}>
           <Input
@@ -110,7 +110,7 @@ export function MainPage() {
             ) : groups.length === 0 ? (
               <div className={s.state}>
                 <IconCalendarRegular32 color="#9AA0A8" align="none" />
-                <p>{searching || activeTeamId
+                <p>{!teams.length ? 'Создайте команду, чтобы добавить первое напоминание.' : searching
                   ? 'Ничего не найдено. Измените запрос или фильтр.'
                   : 'Пока нет активных напоминаний.'}</p>
               </div>

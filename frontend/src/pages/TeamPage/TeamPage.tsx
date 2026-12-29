@@ -3,7 +3,11 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { useAppLayout } from '../../components/layout/AppLayout';
 import { InviteModal } from './Invite';
 import { TelegramModal } from './TelegramModal';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useDemoAuth } from '../../api/auth';
+import { fetchMembers } from '../../api/teamRequests';
+import { useAsync } from '../../hooks/useAsync';
+import { errorMessage } from '../../api/client';
 import { generatePath, Link, useNavigate } from 'react-router-dom';
 import { Button, DropdownMenu, MenuItem } from '@skbkontur/react-ui';
 import { IconArrowCLeftRegular20 } from '@skbkontur/icons/IconArrowCLeftRegular20';
@@ -20,7 +24,7 @@ import s from './TeamPage.module.css';
 interface Props {
   team: Team;
   user: UserProfile;
-  onAction: (action: TeamAction) => void;
+  onAction: (action: TeamAction) => Promise<void>;
 }
 
 const labels = {
@@ -44,11 +48,15 @@ export function TeamPage() {
 function TeamDetails({ team, user, onAction }: Props) {
   const navigate = useNavigate();
   const { chat, loading, error: chatError, reload } = useChannels(team.id);
-  const members = teamMembers(user, team);
+  const loadMembers = useCallback(async (signal: AbortSignal) =>
+    useDemoAuth ? teamMembers(user, team) : fetchMembers(team.id, signal), [user, team]);
+  const { state, reload: reloadMembers } = useAsync(loadMembers);
+  const members = !state.loading && state.ok ? state.data : [];
+  const [busy, setBusy] = useState(false);
   const rights = teamPermissions(team);
   const checkAction = teamActionGuard(team, members, user.id);
   const can = (action: TeamAction) => !checkAction(action);
-  const canLeave = can({ type: 'leave' });
+  const canLeave = !state.loading && state.ok && can({ type: 'leave' });
   const [inviting, setInviting] = useState(false);
   const [telegram, setTelegram] = useState<'connect' | ChannelTarget>();
   const [editing, setEditing] = useState(false);
@@ -61,14 +69,17 @@ function TeamDetails({ team, user, onAction }: Props) {
     setError('');
   }
 
-  function confirm() {
-    if (!pending) return;
+  async function confirm() {
+    if (!pending || busy) return;
+    setBusy(true);
     try {
-      onAction(pending);
+      await onAction(pending);
       cancel();
       if (pending.type === 'delete' || pending.type === 'leave') navigate(ROUTES.main, { replace: true });
     } catch (e) {
-      setError(e instanceof Error && !(e instanceof DOMException) ? e.message : 'Не удалось сохранить изменения.');
+      setError(errorMessage(e, 'Не удалось сохранить изменения.'));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -91,9 +102,12 @@ function TeamDetails({ team, user, onAction }: Props) {
 
       <section>
         <div className={s.actions}>
-          <h2>Участники <span className={s.count}>{members.length}</span></h2>
-          {rights.invite && <Button onClick={() => setInviting(true)}>Пригласить</Button>}
+          <h2>Участники {!state.loading && state.ok && <span className={s.count}>{members.length}</span>}</h2>
+          {useDemoAuth && rights.invite && <Button onClick={() => setInviting(true)}>Пригласить</Button>}
         </div>
+        {state.loading ? <p>Загружаем участников…</p> : !state.ok && (
+          <p role="alert">{errorMessage(state.error, 'Не удалось загрузить участников.')} <Button onClick={reloadMembers}>Повторить</Button></p>
+        )}
         <ul>
           {members.map(member => {
             const self = member.userId === user.id;
@@ -107,7 +121,7 @@ function TeamDetails({ team, user, onAction }: Props) {
                   {memberAdmin && <IconJewelCrownRegular24 color="#DA9A00" align="none" />}
                   {memberAdmin ? 'Администратор' : 'Сотрудник'}
                 </span>
-                {can(changeRole) && (
+                {useDemoAuth && can(changeRole) && (
                   <DropdownMenu caption={
                     <Button use="text" aria-label={`Действия с участником ${member.email}`}>
                       <IconUiMenuDots3HRegular20 align="none" />
@@ -125,24 +139,24 @@ function TeamDetails({ team, user, onAction }: Props) {
             );
           })}
         </ul>
-        {!canLeave && <p>Чтобы выйти или снять с себя права, назначьте другого администратора.</p>}
+        {!state.loading && state.ok && !canLeave && <p>Чтобы выйти или снять с себя права, назначьте другого администратора.</p>}
       </section>
 
       <section>
         <div className={s.actions}>
           <h2>Канал доставки</h2>
-          {rights.manageChannels && !loading && !chatError && !chat && (
+          {!useDemoAuth && rights.manageChannels && !loading && !chatError && !chat && (
             <Button onClick={() => setTelegram('connect')}>Подключить Telegram-чат</Button>
           )}
         </div>
-        <p>Деморежим. Сообщения в Telegram не отправляются.</p>
+        {useDemoAuth && <p>Деморежим. Сообщения в Telegram не отправляются.</p>}
         {loading ? <p>Загружаем чат…</p> : chatError ? (
           <p>{chatError} <Button onClick={reload}>Повторить</Button></p>
         ) : !chat ? <p>Telegram-чат не подключён.</p> : (
           <div className={s.channel}>
             <span>{chat.title}</span>
             <span>{chat.type}</span>
-            {rights.manageChannels && <Button use="text" onClick={() => setTelegram(chat)}>Отключить</Button>}
+            {!useDemoAuth && rights.manageChannels && <Button use="text" onClick={() => setTelegram(chat)}>Отключить</Button>}
             {chat.errorMessage && <span className={s.danger}>{chat.errorMessage}</span>}
           </div>
         )}
@@ -153,19 +167,19 @@ function TeamDetails({ team, user, onAction }: Props) {
         {rights.delete && <Button onClick={() => setPending({ type: 'delete' })}><span className={s.danger}>{labels.delete}</span></Button>}
       </footer>
 
-      {rights.invite && inviting && <InviteModal teamId={team.id} user={user} onClose={() => setInviting(false)} />}
-      {rights.manageChannels && telegram && <TelegramModal teamId={team.id}
+      {useDemoAuth && rights.invite && inviting && <InviteModal teamId={team.id} user={user} onClose={() => setInviting(false)} />}
+      {!useDemoAuth && rights.manageChannels && telegram && <TelegramModal teamId={team.id}
         chat={telegram === 'connect' ? undefined : telegram}
         onClose={() => setTelegram(undefined)}
         onSuccess={() => { setTelegram(undefined); reload(); }} />}
 
-      {rights.edit && editing && <TeamFormModal team={team} onClose={() => setEditing(false)} onSave={draft => {
-        onAction({ type: 'edit', draft });
+      {rights.edit && editing && <TeamFormModal team={team} onClose={() => setEditing(false)} onSave={async draft => {
+        await onAction({ type: 'edit', draft });
         setEditing(false);
       }} />}
 
       {pending && can(pending) && (
-        <ConfirmModal title={labels[pending.type] + '?'} actionsClassName={s.actions}
+        <ConfirmModal busy={busy} title={labels[pending.type] + '?'} actionsClassName={s.actions}
           tone={pending.type === 'promote' ? 'accent' : 'danger'}
           confirmText={labels[pending.type]} onConfirm={confirm} onCancel={cancel}>
           <div className={s.message}>
@@ -174,7 +188,7 @@ function TeamDetails({ team, user, onAction }: Props) {
             {pending.type === 'demote' && 'Участник потеряет доступ к управлению командой.'}
             {pending.type === 'exclude' && 'Участник потеряет доступ к напоминаниям команды.'}
             {pending.type === 'leave' && `Вы потеряете доступ к команде «${team.name}» и её напоминаниям.`}
-            {pending.type === 'delete' && `Команда «${team.name}» исчезнет из вашего демоаккаунта. Отменить удаление нельзя.`}
+            {pending.type === 'delete' && `Команда «${team.name}» будет удалена для всех участников. Отменить удаление нельзя.`}
             {error && <p role="alert" className={s.danger}>{error}</p>}
           </div>
         </ConfirmModal>

@@ -166,9 +166,9 @@ export function leaveSharedTeams(user: UserProfile, plan: DeactivationPlan) {
   if (changed) localStorage.setItem(sharedKey, JSON.stringify(shared));
 }
 
-export function requireTeamPermission(user: UserProfile | null, teamId: string, permission: TeamPermission) {
+export function requireTeamPermission(user: UserProfile | null, teamId: string, permission: TeamPermission, teams?: Team[]) {
   if (!user) throw new Error('Войдите в аккаунт.');
-  const team = fetchTeams(user).find(item => item.id === teamId);
+  const team = (teams ?? fetchTeams(user)).find(item => item.id === teamId);
   if (!team) throw new Error('Команда недоступна.');
   if (!teamPermissions(team)[permission]) throw new Error('Доступно только администратору команды.');
   return team;

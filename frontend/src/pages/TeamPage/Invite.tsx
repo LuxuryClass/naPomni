@@ -1,3 +1,4 @@
+import { useDemoAuth } from '../../api/auth';
 import { ConfirmActions } from '../../components/ConfirmModal';
 import { useState } from 'react';
 import { Button, Input, Modal } from '@skbkontur/react-ui';
@@ -74,7 +75,7 @@ export function InvitePage() {
   const [error, setError] = useState('');
   const token = new URLSearchParams(window.location.hash.slice(1)).get('invite');
   if (!token) return <Navigate to={ROUTES.main} replace />;
-  const team = previewInvite(token);
+  const team = useDemoAuth ? previewInvite(token) : null;
 
   function accept() {
     try {

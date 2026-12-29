@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 type Result<T> =
   | { loading: true }
@@ -29,5 +29,13 @@ export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>) {
 
   const state: Result<T> = result?.load === load && result.attempt === attempt
     ? result.value : { loading: true };
-  return { state, reload: () => setAttempt(value => value + 1) };
+  function updateData(update: (data: T) => T) {
+    setResult(previous => {
+      if (!previous || previous.load !== load || previous.attempt !== attempt ||
+          previous.value.loading || !previous.value.ok) return previous;
+      return { ...previous, value: { ...previous.value, data: update(previous.value.data) } };
+    });
+  }
+  const reload = useCallback(() => setAttempt(value => value + 1), []);
+  return { state, reload, updateData };
 }

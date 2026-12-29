@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { generatePath, Link } from 'react-router-dom';
 import { Button, Modal } from '@skbkontur/react-ui';
 import { IconTrashCanRegular24 } from '@skbkontur/icons/IconTrashCanRegular24';
-import { deactivateAccount, logout, previewDeactivation, useDemoAuth } from '../../../api/auth';
+import { deactivateAccount, logout, previewDeactivation } from '../../../api/auth';
 import { errorMessage } from '../../../api/client';
 import type { DeactivationPlan } from '../../../types';
 import { ConfirmActions } from '../../../components/ConfirmModal';
@@ -90,9 +90,9 @@ export function AccountSection({ requestAction }: Props) {
                 <>
                   <p>Вы единственный участник этих команд. Пригласите коллегу или удалите команду.</p>
                   {plan.blocked.map(team => (
-                    <p key={team.id}>{team.name}{useDemoAuth && <> — <Link to={generatePath(ROUTES.teamEditor, { teamId: team.id })}>
+                    <p key={team.id}>{team.name} — <Link to={generatePath(ROUTES.teamEditor, { teamId: team.id })}>
                       Перейти к команде
-                    </Link></>}</p>
+                    </Link></p>
                   ))}
                 </>
               ) : (

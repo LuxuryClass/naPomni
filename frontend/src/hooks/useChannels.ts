@@ -1,11 +1,13 @@
 import { useCallback } from 'react';
+import { useDemoAuth } from '../api/auth';
+import { fetchTeamChannels as fetchDemoChannels } from '../api/channels';
 import { fetchTeamChannels } from '../api/channelRequests';
 import { errorMessage } from '../api/client';
 import { useAsync } from './useAsync';
 
 export function useChannels(teamId: string) {
   const load = useCallback(
-    (signal: AbortSignal) => teamId ? fetchTeamChannels(teamId, signal) : Promise.resolve([]),
+    (signal: AbortSignal) => teamId ? (useDemoAuth ? fetchDemoChannels : fetchTeamChannels)(teamId, signal) : Promise.resolve([]),
     [teamId],
   );
   const { state, reload } = useAsync(load);

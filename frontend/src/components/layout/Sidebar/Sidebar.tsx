@@ -16,7 +16,7 @@ interface Props {
   teams: Team[];
   reminderCountsByTeam: ReadonlyMap<string, number>;
   user: UserProfile;
-  onCreateTeam: () => void;
+  onCreateTeam?: () => void;
 }
 
 function TeamBadge({ team, size, isAdmin }: { team: Team; size: number; isAdmin: boolean }) {
@@ -76,7 +76,7 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onCreateTeam }: Pro
                 </div>
               );
             })}
-            <button type="button" className={s.createTeam} onClick={onCreateTeam} aria-haspopup="dialog">
+            <button type="button" className={s.createTeam} disabled={!onCreateTeam} onClick={onCreateTeam} aria-haspopup="dialog">
               <IconPlusRegular16 align="none" /> Создать команду
             </button>
           </nav>
