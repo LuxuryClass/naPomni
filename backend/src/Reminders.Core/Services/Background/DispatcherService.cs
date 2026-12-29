@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Reminders.Core.Integrations;
-using Reminders.Core.Integrations.Telegram;
 using Reminders.Core.Models;
 using Reminders.Core.Repositories;
 using Reminders.Core.Utils;
@@ -12,7 +11,7 @@ public sealed class DispatcherService
     private readonly IDeliveryRepository deliveryRepository;
     private readonly IChannelRepository channelRepository;
     private readonly IReminderRepository reminderRepository;
-    private readonly IChannelSender channelSender;
+    private readonly ChannelRegistry channelRegistry;
     private readonly TimeProvider timeProvider;
     private readonly ILogger<DispatcherService> logger;
     private readonly TimeSpan leaseDuration;
@@ -23,7 +22,7 @@ public sealed class DispatcherService
         IDeliveryRepository deliveryRepository,
         IChannelRepository channelRepository,
         IReminderRepository reminderRepository,
-        IChannelSender channelSender,
+        ChannelRegistry channelRegistry,
         TimeProvider timeProvider,
         ILogger<DispatcherService> logger,
         TimeSpan leaseDuration,
@@ -33,7 +32,7 @@ public sealed class DispatcherService
         ArgumentNullException.ThrowIfNull(deliveryRepository);
         ArgumentNullException.ThrowIfNull(channelRepository);
         ArgumentNullException.ThrowIfNull(reminderRepository);
-        ArgumentNullException.ThrowIfNull(channelSender);
+        ArgumentNullException.ThrowIfNull(channelRegistry);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(appBaseUri);
@@ -52,7 +51,7 @@ public sealed class DispatcherService
         this.deliveryRepository = deliveryRepository;
         this.channelRepository = channelRepository;
         this.reminderRepository = reminderRepository;
-        this.channelSender = channelSender;
+        this.channelRegistry = channelRegistry;
         this.timeProvider = timeProvider;
         this.logger = logger;
         this.leaseDuration = leaseDuration;
@@ -103,6 +102,10 @@ public sealed class DispatcherService
         {
             result = SendResult.PermanentFailure("Чат доставки не найден.");
         }
+        else if (channelRegistry.FindSender(target.Type) is not { } sender)
+        {
+            result = SendResult.PermanentFailure($"Для канала {target.Type} не зарегистрирован отправитель.");
+        }
         else
         {
             var message = await CreateMessageAsync(delivery, cancellationToken);
@@ -110,7 +113,7 @@ public sealed class DispatcherService
             if (remainingLease <= TimeSpan.Zero)
                 return;
 
-            result = await SendAsync(target.Address, message, remainingLease, cancellationToken);
+            result = await SendAsync(sender, target.Address, message, remainingLease, cancellationToken);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -138,13 +141,14 @@ public sealed class DispatcherService
             && TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var timeZone))
         {
             var localTime = TimeZoneInfo.ConvertTime(scheduledAt, timeZone);
-            return TelegramMessageFormatter.Format(delivery.Title, localTime, remindersUri);
+            return new ChannelMessage(delivery.Title, localTime, remindersUri);
         }
 
-        return TelegramMessageFormatter.Format(delivery.Title, scheduledAt, remindersUri, includeOffset: true);
+        return new ChannelMessage(delivery.Title, scheduledAt, remindersUri, isFallbackTime: true);
     }
 
     private async Task<SendResult> SendAsync(
+        IChannelSender sender,
         string address,
         ChannelMessage message,
         TimeSpan remainingLease,
@@ -158,13 +162,13 @@ public sealed class DispatcherService
 
         try
         {
-            return await channelSender.SendAsync(address, message, attemptCancellation.Token);
+            return await sender.SendAsync(address, message, attemptCancellation.Token);
         }
         catch (Exception exception) when (
             !cancellationToken.IsCancellationRequested &&
             (exception is OperationCanceledException or TimeoutException or HttpRequestException))
         {
-            return SendResult.TransientFailure("Не удалось получить ответ от Telegram.");
+            return SendResult.TransientFailure("Не удалось получить ответ от сервиса доставки.");
         }
     }
 

@@ -30,6 +30,8 @@ public class DispatcherJobTests
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var teamId = Guid.NewGuid();
         var reminderId = Guid.NewGuid();
+        var utcReminderId = Guid.NewGuid();
+        Guid?[] reminderIds = [reminderId, utcReminderId, null];
         var targets = new[] { "-301", "-302", "-303" }
             .Select(address => new ChannelTarget
             {
@@ -39,12 +41,12 @@ public class DispatcherJobTests
                 Type = ChannelType.Telegram
             })
             .ToArray();
-        var deliveries = targets.Select(target => new Delivery
+        var deliveries = targets.Select((target, index) => new Delivery
         {
             Id = Guid.NewGuid(),
             TeamId = target.TeamId,
             TargetId = target.Id,
-            ReminderId = target.Id == targets[2].Id ? null : reminderId,
+            ReminderId = reminderIds[index],
             Title = "Тестовое напоминание",
             ScheduledAt = utcNow,
             Status = DeliveryStatus.Sending,
@@ -92,6 +94,8 @@ public class DispatcherJobTests
         var reminderRepository = Substitute.For<IReminderRepository>();
         reminderRepository.FindByIdAsync(teamId, reminderId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<Reminder?>(new Reminder { TimeZoneId = "Asia/Yekaterinburg" }));
+        reminderRepository.FindByIdAsync(teamId, utcReminderId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<Reminder?>(new Reminder { TimeZoneId = TimeZoneInfo.Utc.Id }));
 
         var startedSends = Channel.CreateUnbounded<string>();
         var messagesByAddress = new ConcurrentDictionary<string, ChannelMessage>();
@@ -112,6 +116,9 @@ public class DispatcherJobTests
             return SendResult.Success();
         });
 
+        var registry = new ChannelRegistry(
+            new Dictionary<ChannelType, Func<IChannelSender>> { [ChannelType.Telegram] = () => channelSender },
+            new Dictionary<ChannelType, Func<IChannelConnector>>());
         var serviceInstances = 0;
         await using var services = new ServiceCollection()
             .AddScoped<DispatcherService>(_ =>
@@ -121,7 +128,7 @@ public class DispatcherJobTests
                     deliveryRepository,
                     channelRepository,
                     reminderRepository,
-                    channelSender,
+                    registry,
                     timeProvider,
                     NullLogger<DispatcherService>.Instance,
                     LeaseDuration,
@@ -171,21 +178,23 @@ public class DispatcherJobTests
             Assert.Equal(5, Volatile.Read(ref serviceInstances));
 
             var linkedMessage = messagesByAddress[targets[0].Address];
-            Assert.Equal(
-                "🔔 Напоминание: Тестовое напоминание\n\n🕒 Время: 06.12.2026 14:30\n\n🔗 Открыть в naPomni",
-                linkedMessage.Text
-            );
-            Assert.NotNull(linkedMessage.TextLink);
-            var link = linkedMessage.TextLink.GetValueOrDefault();
-            Assert.Equal($"https://napomni.example.test/teams/{teamId:D}/reminders", link.Url.AbsoluteUri);
-            Assert.Equal("Открыть в naPomni", linkedMessage.Text.Substring(link.Offset, link.Length));
+            Assert.Equal(deliveries[0].Title, linkedMessage.Title);
+            Assert.Equal(utcNow, linkedMessage.ScheduledAt.UtcDateTime);
+            Assert.Equal(TimeSpan.FromHours(5), linkedMessage.ScheduledAt.Offset);
+            Assert.False(linkedMessage.IsFallbackTime);
+            Assert.Equal($"https://napomni.example.test/teams/{teamId:D}/reminders", linkedMessage.ReminderUri?.AbsoluteUri);
+
+            var utcMessage = messagesByAddress[targets[1].Address];
+            Assert.Equal(utcNow, utcMessage.ScheduledAt.UtcDateTime);
+            Assert.Equal(TimeSpan.Zero, utcMessage.ScheduledAt.Offset);
+            Assert.False(utcMessage.IsFallbackTime);
 
             var unlinkedMessage = messagesByAddress[targets[2].Address];
-            Assert.Equal(
-                "🔔 Напоминание: Тестовое напоминание\n\n🕒 Время: 06.12.2026 09:30 +00:00",
-                unlinkedMessage.Text
-            );
-            Assert.Null(unlinkedMessage.TextLink);
+            Assert.Equal(deliveries[2].Title, unlinkedMessage.Title);
+            Assert.Equal(utcNow, unlinkedMessage.ScheduledAt.UtcDateTime);
+            Assert.Equal(TimeSpan.Zero, unlinkedMessage.ScheduledAt.Offset);
+            Assert.True(unlinkedMessage.IsFallbackTime);
+            Assert.Null(unlinkedMessage.ReminderUri);
         }
         finally
         {

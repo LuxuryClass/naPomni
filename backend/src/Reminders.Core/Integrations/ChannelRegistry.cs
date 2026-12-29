@@ -18,12 +18,15 @@ public sealed class ChannelRegistry
         this.connectors = connectors;
     }
 
+    public IChannelSender? FindSender(ChannelType channelType)
+    {
+        return senders.TryGetValue(channelType, out var getSender) ? getSender() : null;
+    }
+
     public IChannelSender GetSender(ChannelType channelType)
     {
-        if (!senders.TryGetValue(channelType, out var getSender))
-            throw new NotSupportedException($"Для канала {channelType} не зарегистрирован отправитель.");
-
-        return getSender();
+        return FindSender(channelType)
+            ?? throw new NotSupportedException($"Для канала {channelType} не зарегистрирован отправитель.");
     }
 
     public IChannelConnector GetConnector(ChannelType channelType)

@@ -1,22 +1,31 @@
 using System.Globalization;
+using Telegram.Bot.Types;
+using Telegram.Bot.Types.Enums;
 
 namespace Reminders.Core.Integrations.Telegram;
 
 internal static class TelegramMessageFormatter
 {
-    public static ChannelMessage Format(
-        string title,
-        DateTimeOffset scheduledAt,
-        Uri? reminderUri = null,
-        bool includeOffset = false)
+    private const string LinkText = "Открыть в naPomni";
+
+    public static (string Text, MessageEntity[]? Entities) Format(ChannelMessage message)
     {
-        var dateFormat = includeOffset ? "dd.MM.yyyy HH:mm zzz" : "dd.MM.yyyy HH:mm";
-        var scheduledTime = scheduledAt.ToString(dateFormat, CultureInfo.InvariantCulture);
-        var text = $"🔔 Напоминание: {title}\n\n🕒 Время: {scheduledTime}";
+        var dateFormat = message.IsFallbackTime ? "dd.MM.yyyy HH:mm zzz" : "dd.MM.yyyy HH:mm";
+        var scheduledTime = message.ScheduledAt.ToString(dateFormat, CultureInfo.InvariantCulture);
+        var text = $"🔔 Напоминание: {message.Title}\n\n🕒 Время: {scheduledTime}";
 
-        if (reminderUri is not null)
-            return new ChannelMessage($"{text}\n\n🔗 ", "Открыть в naPomni", reminderUri);
+        if (message.ReminderUri is null)
+            return (text, null);
 
-        return new ChannelMessage(text);
+        var prefix = $"{text}\n\n🔗 ";
+        var link = new MessageEntity
+        {
+            Type = MessageEntityType.TextLink,
+            Offset = prefix.Length,
+            Length = LinkText.Length,
+            Url = message.ReminderUri.AbsoluteUri
+        };
+
+        return (prefix + LinkText, [link]);
     }
 }

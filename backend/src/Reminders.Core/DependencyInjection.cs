@@ -72,6 +72,7 @@ public static class DependencyInjection
         services.AddDispatcherServices(configuration);
         services.AddTelegramReceiverServices(configuration);
         services.AddTelegram(configuration);
+        services.AddChannelRegistry();
 
         return services;
     }
@@ -136,13 +137,32 @@ public static class DependencyInjection
     {
         services.TryAddSingleton<ITelegramBotClient>(_ =>
             TelegramClientFactory.Create(configuration["Telegram:BotToken"]));
-        services.TryAddSingleton<IChannelSender, TelegramSender>();
+        services.TryAddSingleton<TelegramSender>();
         services.TryAddSingleton<IChannelUpdatesReader, TelegramUpdatesReader>();
         services.TryAddScoped<IChannelConnector>(provider =>
             new TelegramConnector(
                 provider.GetRequiredService<ITelegramBotClient>,
                 provider.GetRequiredService<ILogger<TelegramConnector>>()
             ));
+    }
+
+    private static void AddChannelRegistry(this IServiceCollection services)
+    {
+        services.TryAddScoped<ChannelRegistry>(provider =>
+        {
+            // Ошибка конфигурации клиента должна обнаружиться до захвата доставок.
+            var telegramSender = provider.GetRequiredService<TelegramSender>();
+
+            return new ChannelRegistry(
+                new Dictionary<ChannelType, Func<IChannelSender>>
+                {
+                    [ChannelType.Telegram] = () => telegramSender
+                },
+                new Dictionary<ChannelType, Func<IChannelConnector>>
+                {
+                    [ChannelType.Telegram] = provider.GetRequiredService<IChannelConnector>
+                });
+        });
     }
 
     private static void AddTelegramReceiverServices(
@@ -227,7 +247,7 @@ public static class DependencyInjection
                 provider.GetRequiredService<IDeliveryRepository>(),
                 provider.GetRequiredService<IChannelRepository>(),
                 provider.GetRequiredService<IReminderRepository>(),
-                provider.GetRequiredService<IChannelSender>(),
+                provider.GetRequiredService<ChannelRegistry>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<ILogger<DispatcherService>>(),
                 options.LeaseDuration,

@@ -36,7 +36,9 @@ public class DetachedTargetTests : IClassFixture<PostgresFixture>
             new DeliveryRepository(workerContext),
             new ChannelRepository(workerContext),
             new ReminderRepository(workerContext),
-            sender,
+            new ChannelRegistry(
+                new Dictionary<ChannelType, Func<IChannelSender>> { [ChannelType.Telegram] = () => sender },
+                new Dictionary<ChannelType, Func<IChannelConnector>>()),
             clock,
             NullLogger<DispatcherService>.Instance,
             TimeSpan.FromMinutes(2),
