@@ -5,8 +5,6 @@ namespace Reminders.Core.Repositories;
 
 public interface IChannelRepository
 {
-    Task<ChannelBinding?> FindBindingByCodeHashAsync(string codeHash, CancellationToken cancellationToken);
-
     Task<ChannelBinding?> FindBindingForUpdateAsync(string codeHash, CancellationToken cancellationToken);
 
     Task<ChannelBinding?> FindBindingAsync(Guid teamId, Guid bindingId, CancellationToken cancellationToken);

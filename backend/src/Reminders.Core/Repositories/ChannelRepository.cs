@@ -15,17 +15,6 @@ public sealed class ChannelRepository : IChannelRepository
         this.dbContext = dbContext;
     }
 
-    public Task<ChannelBinding?> FindBindingByCodeHashAsync(string codeHash, CancellationToken cancellationToken)
-    {
-        return PendingBindings()
-            .AsTracking()
-            .Where(binding => binding.Kind == ChannelBindingKind.Connect)
-            .Where(binding => !dbContext.ChannelTargets.Any(target => target.TeamId == binding.TeamId
-                && target.Type == binding.Type
-                && target.DetachedAt == null))
-            .SingleOrDefaultAsync(binding => binding.CodeHash == codeHash, cancellationToken);
-    }
-
     public async Task<ChannelBinding?> FindBindingForUpdateAsync(string codeHash, CancellationToken cancellationToken)
     {
         if (dbContext.Database.CurrentTransaction is null)
