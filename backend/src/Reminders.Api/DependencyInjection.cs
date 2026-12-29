@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Reminders.Api.Auth;
 using Reminders.Api.Infrastructure;
+using Reminders.Core.Dtos;
+using Reminders.Core.Utils;
 
 namespace Reminders.Api;
 
@@ -23,7 +25,7 @@ public static class DependencyInjection
             .AddJsonOptions(options =>
             {
                 options.AllowInputFormatterExceptionMessages = false;
-                options.JsonSerializerOptions.Converters.Add(new MemberRoleJsonConverter());
+                options.JsonSerializerOptions.Converters.Add(new StrictEnumJsonConverterFactory());
                 ConfigureJson(options.JsonSerializerOptions);
             })
             .ConfigureApiBehaviorOptions(options =>
@@ -35,7 +37,21 @@ public static class DependencyInjection
         services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
 
         if (environment.IsDevelopment())
-            services.AddOpenApi(options => options.AddOperationTransformer<RateLimitResponseTransformer>());
+        {
+            services.AddOpenApi(options =>
+            {
+                options.AddOperationTransformer<RateLimitResponseTransformer>();
+                options.AddDocumentTransformer<SwaggerCsrf>();
+                options.AddSchemaTransformer(async (schema, context, cancellationToken) =>
+                {
+                    if (context.JsonTypeInfo.Type == typeof(ChangeMemberRoleRequest) && schema.Properties is not null)
+                    {
+                        schema.Properties["role"] = await context.GetOrCreateSchemaAsync(
+                            typeof(MemberRole), cancellationToken: cancellationToken);
+                    }
+                });
+            });
+        }
 
         var origins = GetAllowedOrigins(configuration, environment);
         services.AddCors(options => options.AddDefaultPolicy(policy =>

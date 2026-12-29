@@ -35,24 +35,18 @@ public class AuthService
     public async Task<UserResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        RequestValidator.Validate(request);
 
-        var normalizedRequest = new RegisterRequest
-        {
-            Email = NormalizeEmail(request.Email),
-            Password = request.Password
-        };
-        RequestValidator.Validate(normalizedRequest);
-
-        if (await userRepository.FindByEmailAsync(normalizedRequest.Email, cancellationToken) is not null)
+        if (await userRepository.FindByEmailAsync(request.Email, cancellationToken) is not null)
             throw CreateEmailConflict();
 
         var user = new User
         {
             Id = Guid.NewGuid(),
-            Email = normalizedRequest.Email,
+            Email = request.Email,
             CreatedAt = timeProvider.GetUtcNow().UtcDateTime
         };
-        user.PasswordHash = passwordHasher.HashPassword(user, normalizedRequest.Password);
+        user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
 
         userRepository.Add(user);
 
@@ -90,32 +84,16 @@ public class AuthService
     public async Task<UserResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        RequestValidator.Validate(request);
 
-        var normalizedRequest = new LoginRequest
-        {
-            Email = NormalizeEmail(request.Email),
-            Password = request.Password
-        };
-        RequestValidator.Validate(normalizedRequest);
-
-        var user = await userRepository.FindByEmailAsync(normalizedRequest.Email, cancellationToken);
+        var user = await userRepository.FindByEmailAsync(request.Email, cancellationToken);
         if (user is null || user.DeactivatedAt.HasValue)
             throw new UnauthorizedException();
 
-        if (!passwordHasher.VerifyPassword(user, normalizedRequest.Password))
+        if (!passwordHasher.VerifyPassword(user, request.Password))
             throw new UnauthorizedException();
 
         return UserResponse.FromUser(user);
-    }
-
-    private static string NormalizeEmail(string? email)
-    {
-        if (email?.Any(char.IsControl) ?? false)
-            throw new ValidationException("Email не должен содержать управляющие символы.");
-
-        return email
-            ?.Trim()
-            .ToLowerInvariant() ?? string.Empty;
     }
 
     private static ConflictException CreateEmailConflict(Exception? innerException = null)

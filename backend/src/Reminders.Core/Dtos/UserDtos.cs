@@ -7,11 +7,21 @@ namespace Reminders.Core.Dtos;
 public class UpdateProfileRequest
 {
     [Required(ErrorMessage = "Укажите имя.")]
+    [RegularExpression(RequestText.NoControlCharacters, ErrorMessage = "Имя не должно содержать управляющие символы.")]
     [MaxLength(ValidationLimits.FirstNameMaxLength, ErrorMessage = "Имя должно содержать до {1} символов.")]
-    public string FirstName { get; set; } = null!;
+    public string FirstName
+    {
+        get;
+        set => field = RequestText.TrimToNull(value) ?? string.Empty;
+    } = string.Empty;
 
+    [RegularExpression(RequestText.NoControlCharacters, ErrorMessage = "Фамилия не должна содержать управляющие символы.")]
     [MaxLength(ValidationLimits.LastNameMaxLength, ErrorMessage = "Фамилия должна содержать до {1} символов.")]
-    public string? LastName { get; set; }
+    public string? LastName
+    {
+        get;
+        set => field = RequestText.TrimToNull(value);
+    }
 }
 
 public class ChangePasswordRequest

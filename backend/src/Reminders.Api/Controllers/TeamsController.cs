@@ -115,7 +115,7 @@ public sealed class TeamsController : ControllerBase
         if (!User.TryGetUserId(out var userId))
             return Unauthorized();
 
-        await teamService.ChangeMemberRoleAsync(userId, teamId, memberUserId, request.Role, cancellationToken);
+        await teamService.ChangeMemberRoleAsync(userId, teamId, memberUserId, request.Role!.Value, cancellationToken);
         return NoContent();
     }
 

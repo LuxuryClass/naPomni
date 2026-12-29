@@ -7,6 +7,8 @@ namespace Reminders.Api.Auth;
 
 public static class CookieAuthSetup
 {
+    internal const string CsrfHeaderName = "X-CSRF-Token";
+
     private const string Scheme = CookieAuthenticationDefaults.AuthenticationScheme;
 
     public static void AddCookieAuth(this IServiceCollection services, IHostEnvironment environment)
@@ -42,7 +44,7 @@ public static class CookieAuthSetup
             options.Cookie.Path = "/";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
-            options.HeaderName = "X-CSRF-Token";
+            options.HeaderName = CsrfHeaderName;
             options.SuppressReadingTokenFromFormBody = true;
         });
     }

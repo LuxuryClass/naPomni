@@ -31,6 +31,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("../openapi/v1.json", "naPomni API v1");
+        options.UseRequestInterceptor(SwaggerCsrf.RequestInterceptor);
     });
 }
 

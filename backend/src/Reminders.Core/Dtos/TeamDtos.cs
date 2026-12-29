@@ -28,7 +28,8 @@ public class TeamUpdateRequest : TeamSettingsRequest { }
 
 public class ChangeMemberRoleRequest
 {
-    public required MemberRole Role { get; set; }
+    [Required(ErrorMessage = "Укажите роль участника.")]
+    public MemberRole? Role { get; set; }
 }
 
 public class TeamResponse

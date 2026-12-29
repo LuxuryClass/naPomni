@@ -50,22 +50,11 @@ public class UserService
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.FirstName?.Any(char.IsControl) == true)
-            throw new ValidationException("Имя не должно содержать управляющие символы.");
-
-        if (request.LastName?.Any(char.IsControl) == true)
-            throw new ValidationException("Фамилия не должна содержать управляющие символы.");
-
-        var normalizedRequest = new UpdateProfileRequest
-        {
-            FirstName = request.FirstName?.Trim() ?? string.Empty,
-            LastName = string.IsNullOrWhiteSpace(request.LastName) ? null : request.LastName.Trim()
-        };
-        RequestValidator.Validate(normalizedRequest);
+        RequestValidator.Validate(request);
 
         var user = await GetActiveUserAsync(userId, cancellationToken);
-        user.FirstName = normalizedRequest.FirstName;
-        user.LastName = normalizedRequest.LastName;
+        user.FirstName = request.FirstName;
+        user.LastName = request.LastName;
         await SaveUserAsync(user, cancellationToken);
         return UserResponse.FromUser(user);
     }
