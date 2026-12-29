@@ -37,12 +37,8 @@ public interface IDeliveryRepository
         string error,
         CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Delivery>> ListHistoryAsync(
-        Guid teamId, 
-        DateTime fromUtc, 
-        int limit,
-        CancellationToken cancellationToken);
     Task<Delivery?> FindByIdAsync(Guid teamId, Guid deliveryId, CancellationToken cancellationToken);
+
     Task<bool> TryRequeueFailedAsync(
         Guid teamId,
         Guid deliveryId, 

@@ -140,23 +140,6 @@ public class DeliveryRepository : IDeliveryRepository
         return updatedCount == 1;
     }
 
-    public async Task<IReadOnlyList<Delivery>> ListHistoryAsync(
-        Guid teamId, 
-        DateTime fromUtc, 
-        int limit,
-        CancellationToken cancellationToken)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
-
-        return await dbContext.Deliveries
-            .AsNoTracking()
-            .Where(delivery => delivery.TeamId == teamId && delivery.ScheduledAt >= fromUtc)
-            .OrderByDescending(delivery => delivery.ScheduledAt)
-            .ThenByDescending(delivery => delivery.Id)
-            .Take(limit)
-            .ToListAsync(cancellationToken);
-    }
-
     public async Task<Delivery?> FindByIdAsync(Guid teamId, Guid deliveryId, CancellationToken cancellationToken)
     {
         return await dbContext.Deliveries

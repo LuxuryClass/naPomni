@@ -46,40 +46,127 @@ public sealed class ReminderService
         return reminders.Select(ToResponse).ToArray();
     }
 
-    public async Task<IReadOnlyList<ReminderOccurrenceResponse>> ListAllAsync(
+    public Task<IReadOnlyList<ReminderOccurrenceResponse>> ListAllAsync(
         Guid userId,
         DateOnly occurrenceDate,
         CancellationToken cancellationToken)
     {
-        var candidates = await reminderRepository.ListCandidatesForDateAsync(userId, occurrenceDate, cancellationToken);
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        return ListOccurrencesAsync(userId, null, occurrenceDate, occurrenceDate, utcNow, false, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<ReminderOccurrenceResponse>> ListCalendarAsync(
+        Guid userId,
+        Guid? teamId,
+        int year,
+        int month,
+        CancellationToken cancellationToken)
+    {
+        if (year is < 1 or > 9999 || month is < 1 or > 12)
+            throw new ValidationException("Укажите год от 1 до 9999 и месяц от 1 до 12.");
+
+        var fromDate = new DateOnly(year, month, 1);
+        var toDate = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        return ListOccurrencesAsync(userId, teamId, fromDate, toDate, utcNow, false, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<ReminderOccurrenceResponse>> ListArchiveAsync(
+        Guid userId,
+        Guid? teamId,
+        CancellationToken cancellationToken)
+    {
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var utcToday = DateOnly.FromDateTime(utcNow);
+        var earliestToday = utcToday == DateOnly.MinValue ? utcToday : utcToday.AddDays(-1);
+        var fromDate = GetArchiveStart(earliestToday);
+        return ListOccurrencesAsync(userId, teamId, fromDate, utcToday, utcNow, true, cancellationToken);
+    }
+
+    private static DateOnly GetArchiveStart(DateOnly today)
+    {
+        var startOfMonth = new DateOnly(today.Year, today.Month, 1);
+        return startOfMonth == DateOnly.MinValue ? startOfMonth : startOfMonth.AddMonths(-1);
+    }
+
+    private async Task<IReadOnlyList<ReminderOccurrenceResponse>> ListOccurrencesAsync(
+        Guid userId,
+        Guid? teamId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        DateTime utcNow,
+        bool archive,
+        CancellationToken cancellationToken)
+    {
+        if (teamId is Guid id)
+            await teamAccess.RequireMembershipAsync(userId, id, cancellationToken);
+
+        var candidates = await reminderRepository.ListCandidatesForRangeAsync(
+            userId, teamId, fromDate, toDate, cancellationToken);
         var occurrences = new List<ReminderOccurrenceResponse>();
 
         foreach (var details in candidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ApplyScheduleVersion(details);
-            if (!TimeZoneInfo.TryFindSystemTimeZoneById(details.Reminder.TimeZoneId, out var zone))
+            var firstDay = fromDate.DayNumber;
+            foreach (var version in details.ScheduleVersions)
             {
-                logger.LogWarning(
-                    "Напоминание {ReminderId} пропущено при выборке за {Date}. Часовой пояс {TimeZoneId} недоступен.",
-                    details.Reminder.Id, occurrenceDate, details.Reminder.TimeZoneId);
-                continue;
+                var lastDay = Math.Min(version.ValidUntilExclusive.DayNumber - 1, toDate.DayNumber);
+                AddOccurrences(details, GetSchedule(details, version), firstDay, lastDay, utcNow, archive, occurrences);
+                firstDay = lastDay + 1;
+                if (firstDay > toDate.DayNumber)
+                    break;
             }
 
-            if (GetScheduledAt(details.Reminder, occurrenceDate, zone) is not DateTime scheduledAt)
-                continue;
-
-            var completedAt = details.Completion is { ReopenedAt: null } completion
-                ? completion.CompletedAt
-                : (DateTime?)null;
-            var localToday = GetLocalDate(utcNow, zone);
-            occurrences.Add(ToOccurrenceResponse(details, occurrenceDate, scheduledAt, completedAt, localToday));
+            if (firstDay <= toDate.DayNumber)
+                AddOccurrences(details, details.Reminder, firstDay, toDate.DayNumber, utcNow, archive, occurrences);
         }
 
-        return occurrences.OrderBy(item => item.ScheduledAt)
-            .ThenBy(item => item.ReminderId)
-            .ToArray();
+        var ordered = archive
+            ? occurrences.OrderByDescending(item => item.OccurrenceDate).ThenByDescending(item => item.ScheduledAt)
+            : occurrences.OrderBy(item => item.OccurrenceDate).ThenBy(item => item.ScheduledAt);
+        return ordered.ThenBy(item => item.ReminderId).ToArray();
+    }
+
+    private void AddOccurrences(
+        ReminderDetails details,
+        Reminder schedule,
+        int firstDay,
+        int lastDay,
+        DateTime utcNow,
+        bool archive,
+        List<ReminderOccurrenceResponse> occurrences)
+    {
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(schedule.TimeZoneId, out var zone))
+        {
+            logger.LogWarning(
+                "Напоминание {ReminderId} пропущено. Часовой пояс {TimeZoneId} недоступен.",
+                details.Reminder.Id, schedule.TimeZoneId);
+            return;
+        }
+
+        var localToday = GetLocalDate(utcNow, zone);
+        if (archive)
+        {
+            firstDay = Math.Max(firstDay, GetArchiveStart(localToday).DayNumber);
+            lastDay = Math.Min(lastDay, localToday.DayNumber - 1);
+        }
+
+        var startDay = DateOnly.FromDateTime(schedule.StartLocal).DayNumber;
+        firstDay = Math.Max(firstDay, startDay);
+        if (schedule.RepeatUnit is null)
+            lastDay = Math.Min(lastDay, startDay);
+
+        for (var day = firstDay; day <= lastDay; day++)
+        {
+            var date = DateOnly.FromDayNumber(day);
+            if (GetScheduledAt(schedule, date, zone) is not DateTime scheduledAt)
+                continue;
+
+            var completion = details.Completions.FirstOrDefault(item => item.OccurrenceDate == date);
+            var completedAt = completion?.ReopenedAt is null ? completion?.CompletedAt : null;
+            occurrences.Add(ToOccurrenceResponse(details, schedule, date, scheduledAt, completedAt, localToday));
+        }
     }
 
     public async Task<ReminderResponse> GetAsync(Guid userId, Guid teamId, Guid reminderId, CancellationToken cancellationToken)
@@ -219,8 +306,7 @@ public sealed class ReminderService
         await LockReminderAsync(teamId, reminderId, request.Version, cancellationToken);
         var details = await reminderRepository.FindDetailsForDateAsync(teamId, reminderId, date, cancellationToken)
             ?? throw new NotFoundException("Напоминание не найдено.");
-        ApplyScheduleVersion(details);
-        var reminder = details.Reminder;
+        var reminder = GetSchedule(details, details.ScheduleVersions.FirstOrDefault());
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(reminder.TimeZoneId, out var zone))
             throw new ValidationException("Часовой пояс напоминания недоступен. Выберите другой часовой пояс.");
 
@@ -249,20 +335,21 @@ public sealed class ReminderService
 
         await transaction.CommitAsync(cancellationToken);
         var completedAt = completed ? completion?.CompletedAt : null;
-        return ToOccurrenceResponse(details, date, scheduledAt, completedAt, localToday);
+        return ToOccurrenceResponse(details, reminder, date, scheduledAt, completedAt, localToday);
     }
 
-    private static void ApplyScheduleVersion(ReminderDetails details)
+    private static Reminder GetSchedule(ReminderDetails details, ReminderScheduleVersion? version)
     {
-        if (details.ScheduleVersion is not ReminderScheduleVersion version)
-            return;
+        if (version is null)
+            return details.Reminder;
 
-        var reminder = details.Reminder;
-        reminder.StartLocal = version.StartLocal;
-        reminder.TimeZoneId = version.TimeZoneId;
-        reminder.RepeatUnit = version.RepeatUnit;
-        reminder.RepeatEvery = version.RepeatEvery;
-        reminder.NextFireAt = null;
+        return new Reminder
+        {
+            StartLocal = version.StartLocal,
+            TimeZoneId = version.TimeZoneId,
+            RepeatUnit = version.RepeatUnit,
+            RepeatEvery = version.RepeatEvery
+        };
     }
 
     private async Task RescheduleAsync(
@@ -526,6 +613,7 @@ public sealed class ReminderService
 
     private static ReminderOccurrenceResponse ToOccurrenceResponse(
         ReminderDetails details,
+        Reminder schedule,
         DateOnly date,
         DateTime scheduledAt,
         DateTime? completedAt,
@@ -539,18 +627,23 @@ public sealed class ReminderService
             Status = completedAt.HasValue ? ReminderStatus.Completed : status,
             CompletedAt = completedAt
         };
-        FillResponse(response, details);
+        var delivery = details.Deliveries.FirstOrDefault(item => item.ScheduledAt == scheduledAt);
+        FillResponse(response, details, schedule, delivery);
         return response;
     }
 
     private static ReminderResponse ToResponse(ReminderDetails details)
     {
         var response = new ReminderResponse();
-        FillResponse(response, details);
+        FillResponse(response, details, details.Reminder, details.LastDelivery);
         return response;
     }
 
-    private static void FillResponse(ReminderResponse response, ReminderDetails details)
+    private static void FillResponse(
+        ReminderResponse response,
+        ReminderDetails details,
+        Reminder schedule,
+        Delivery? delivery)
     {
         var reminder = details.Reminder;
         response.ReminderId = reminder.Id;
@@ -561,15 +654,15 @@ public sealed class ReminderService
         response.AuthorEmail = details.AuthorEmail;
         response.Title = reminder.Title;
         response.Description = reminder.Description;
-        response.StartLocal = reminder.StartLocal;
-        response.TimeZoneId = reminder.TimeZoneId;
-        response.RepeatUnit = reminder.RepeatUnit;
-        response.RepeatEvery = reminder.RepeatEvery;
-        response.NextFireAt = reminder.NextFireAt;
+        response.StartLocal = schedule.StartLocal;
+        response.TimeZoneId = schedule.TimeZoneId;
+        response.RepeatUnit = schedule.RepeatUnit;
+        response.RepeatEvery = schedule.RepeatEvery;
+        response.NextFireAt = schedule.NextFireAt;
         response.CreatedAt = reminder.CreatedAt;
         response.Version = reminder.Version;
 
-        if (details.LastDelivery is not Delivery delivery)
+        if (delivery is null)
             return;
 
         response.LastDelivery = new LastDeliveryResponse

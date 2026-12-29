@@ -102,16 +102,6 @@ public sealed class ChannelRepository : IChannelRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, string>> GetTargetTitlesAsync(
-        Guid teamId,
-        Guid[] targetIds,
-        CancellationToken cancellationToken)
-    {
-        return await dbContext.ChannelTargets
-            .Where(target => target.TeamId == teamId && targetIds.Contains(target.Id))
-            .ToDictionaryAsync(target => target.Id, target => target.Title, cancellationToken);
-    }
-
     public async Task<bool> DetachTargetAsync(
         Guid teamId,
         Guid targetId,

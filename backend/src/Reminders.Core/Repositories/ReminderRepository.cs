@@ -48,7 +48,7 @@ public sealed class ReminderRepository : IReminderRepository
         CancellationToken cancellationToken)
     {
         var reminders = dbContext.Reminders.Where(reminder => reminder.TeamId == teamId && reminder.Id == reminderId);
-        return QueryDetails(reminders, occurrenceDate).SingleOrDefaultAsync(cancellationToken);
+        return QueryOccurrenceDetails(reminders, occurrenceDate, occurrenceDate).SingleOrDefaultAsync(cancellationToken);
     }
 
     public Task<DateOnly?> GetLastScheduleBoundaryAsync(Guid reminderId, CancellationToken cancellationToken)
@@ -66,25 +66,28 @@ public sealed class ReminderRepository : IReminderRepository
         return await QueryDetails(reminders).ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<ReminderDetails>> ListCandidatesForDateAsync(
+    public async Task<IReadOnlyList<ReminderDetails>> ListCandidatesForRangeAsync(
         Guid userId,
-        DateOnly occurrenceDate,
+        Guid? teamId,
+        DateOnly fromDate,
+        DateOnly toDate,
         CancellationToken cancellationToken)
     {
-        var start = occurrenceDate.ToDateTime(TimeOnly.MinValue);
-        var end = occurrenceDate.ToDateTime(TimeOnly.MaxValue);
+        var start = fromDate.ToDateTime(TimeOnly.MinValue);
+        var end = toDate.ToDateTime(TimeOnly.MaxValue);
 
         var reminders = dbContext.Reminders
+            .Where(reminder => teamId == null || reminder.TeamId == teamId)
             .Where(reminder => dbContext.TeamMembers.Any(member => member.TeamId == reminder.TeamId
                 && member.UserId == userId
                 && member.User.DeactivatedAt == null))
             .Where(reminder => (reminder.StartLocal <= end
                     && (reminder.StartLocal >= start || reminder.RepeatUnit != null))
                 || dbContext.ReminderScheduleVersions.Any(version => version.ReminderId == reminder.Id
-                    && occurrenceDate < version.ValidUntilExclusive
+                    && fromDate < version.ValidUntilExclusive
                     && version.StartLocal <= end));
 
-        return await QueryDetails(reminders, occurrenceDate).ToListAsync(cancellationToken);
+        return await QueryOccurrenceDetails(reminders, fromDate, toDate).ToListAsync(cancellationToken);
     }
 
     public Task<ReminderCompletion?> FindCompletionAsync(
@@ -213,24 +216,57 @@ public sealed class ReminderRepository : IReminderRepository
             throw new ArgumentException("Время должно быть задано в UTC.", nameof(utcNow));
     }
 
-    private IQueryable<ReminderDetails> QueryDetails(IQueryable<Reminder> reminders, DateOnly? occurrenceDate = null)
+    private IQueryable<ReminderDetails> QueryOccurrenceDetails(
+        IQueryable<Reminder> reminders,
+        DateOnly fromDate,
+        DateOnly toDate)
+    {
+        var firstUtcDate = fromDate == DateOnly.MinValue ? fromDate : fromDate.AddDays(-1);
+        var lastUtcDate = toDate == DateOnly.MaxValue ? toDate : toDate.AddDays(1);
+        var fromUtc = firstUtcDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var toUtc = lastUtcDate.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+        var days = toDate.DayNumber - fromDate.DayNumber + 1;
+
+        return from reminder in reminders.AsNoTracking().AsSplitQuery()
+               join author in dbContext.Users on reminder.AuthorId equals author.Id
+               select new ReminderDetails
+               {
+                   Reminder = reminder,
+                   AuthorEmail = author.Email,
+                   AuthorFirstName = author.FirstName,
+                   AuthorLastName = author.LastName,
+                   ScheduleVersions = dbContext.ReminderScheduleVersions
+                       .Where(version => version.ReminderId == reminder.Id
+                           && version.ValidUntilExclusive > fromDate)
+                       .OrderBy(version => version.ValidUntilExclusive)
+                       .Take(days)
+                       .ToList(),
+                   Completions = dbContext.ReminderCompletions
+                       .Where(completion => completion.ReminderId == reminder.Id
+                           && completion.OccurrenceDate >= fromDate
+                           && completion.OccurrenceDate <= toDate)
+                       .ToList(),
+                   Deliveries = dbContext.Deliveries
+                       .Where(delivery => delivery.TeamId == reminder.TeamId
+                           && delivery.ReminderId == reminder.Id
+                           && delivery.ScheduledAt >= fromUtc
+                           && delivery.ScheduledAt <= toUtc)
+                       .OrderByDescending(delivery => delivery.CreatedAt)
+                       .ThenByDescending(delivery => delivery.Id)
+                       .ToList()
+               };
+    }
+
+    private IQueryable<ReminderDetails> QueryDetails(IQueryable<Reminder> reminders)
     {
         return from reminder in reminders.AsNoTracking()
                join author in dbContext.Users on reminder.AuthorId equals author.Id
                select new ReminderDetails
                {
                    Reminder = reminder,
-                   ScheduleVersion = dbContext.ReminderScheduleVersions
-                       .Where(version => version.ReminderId == reminder.Id
-                           && occurrenceDate < version.ValidUntilExclusive)
-                       .OrderBy(version => version.ValidUntilExclusive)
-                       .FirstOrDefault(),
                    AuthorEmail = author.Email,
                    AuthorFirstName = author.FirstName,
                    AuthorLastName = author.LastName,
-                   Completion = dbContext.ReminderCompletions
-                       .FirstOrDefault(completion => completion.ReminderId == reminder.Id
-                           && completion.OccurrenceDate == occurrenceDate),
                    LastDelivery = dbContext.Deliveries
                        .Where(delivery => delivery.TeamId == reminder.TeamId
                            && delivery.ReminderId == reminder.Id)

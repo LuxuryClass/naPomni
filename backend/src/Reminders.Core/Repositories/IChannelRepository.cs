@@ -24,11 +24,6 @@ public interface IChannelRepository
 
     Task<IReadOnlyList<ChannelTarget>> ListTargetsAsync(Guid teamId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyDictionary<Guid, string>> GetTargetTitlesAsync(
-        Guid teamId,
-        Guid[] targetIds,
-        CancellationToken cancellationToken);
-
     Task<bool> DetachTargetAsync(Guid teamId, Guid targetId, DateTime utcNow, CancellationToken cancellationToken);
 
     Task<bool> TargetExistsAsync(ChannelType type, string address, CancellationToken cancellationToken);

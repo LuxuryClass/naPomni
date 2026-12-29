@@ -20,9 +20,11 @@ public interface IReminderRepository
 
     Task<IReadOnlyList<ReminderDetails>> ListDetailsByTeamIdAsync(Guid teamId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<ReminderDetails>> ListCandidatesForDateAsync(
+    Task<IReadOnlyList<ReminderDetails>> ListCandidatesForRangeAsync(
         Guid userId,
-        DateOnly occurrenceDate,
+        Guid? teamId,
+        DateOnly fromDate,
+        DateOnly toDate,
         CancellationToken cancellationToken);
 
     Task<ReminderCompletion?> FindCompletionAsync(
