@@ -17,7 +17,6 @@ export const DEMO_TEAMS: Omit<Team, "role">[] = [
 export const CHANNELS_BY_TEAM: Record<string, ChannelTarget[]> = {
   platform: [
     { channelTargetId: 'platform-general', type: 'Telegram', title: 'Платформа — общий чат', errorMessage: null },
-    { channelTargetId: 'platform-duty', type: 'Telegram', title: 'Платформа — дежурные', errorMessage: null },
   ],
   it: [
     { channelTargetId: 'it-general', type: 'Telegram', title: 'ИТ — общий чат', errorMessage: null },

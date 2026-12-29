@@ -7,7 +7,7 @@ import type { Reminder, Team } from '../../../types';
 import { ReminderDate } from '../ReminderDate/ReminderDate';
 import { ReminderStatus } from '../ReminderStatus/ReminderStatus';
 import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
-import { useChannels } from '../../../hooks/useChannels';
+import { ReminderDestinations } from '../../channels/ReminderDestinations/ReminderDestinations';
 import { formatFull } from '../../../utils/date';
 import { formatRepeat } from '../../../utils/repeat';
 import s from './ReminderDetailsModal.module.css';
@@ -26,8 +26,6 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
   const [deleteError, setDeleteError] = useState('');
   const [saving, setSaving] = useState(false);
   const titleId = useId();
-  const { items, loading, error } = useChannels(reminder.teamId);
-  const chats = items.filter(chat => reminder.channelTargetIds?.includes(chat.channelTargetId));
   const { deleteReminder: canDelete, editReminder: canEdit } = teamPermissions(team?.id === reminder.teamId ? team : undefined);
   if (canDelete && confirmDelete) {
     const back = () => {
@@ -89,7 +87,7 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
               <dd>{reminder.nextDate ? formatFull(reminder.nextDate) : '—'}</dd>
             </>
           )}
-          <dt>Чаты доставки</dt><dd>{loading ? 'Загрузка…' : error ?? (chats.map(chat => chat.title).join(', ') || 'Чаты не указаны')}</dd>
+          <dt>Telegram-чат</dt><dd><ReminderDestinations teamId={reminder.teamId} /></dd>
           {reminder.lastSentAt && (
             <>
               <dt>Последний раз</dt>

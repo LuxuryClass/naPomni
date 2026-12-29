@@ -21,16 +21,16 @@ export function useChannels(teamId: string) {
         if (active) setState({ teamId, items, loading: false, error: null });
       },
       () => {
-        if (active) setState({ teamId, items: [], loading: false, error: 'Не удалось загрузить чаты команды.' });
+        if (active) setState({ teamId, items: [], loading: false, error: 'Не удалось загрузить Telegram-чат команды.' });
       },
     );
-    // Поздний ответ предыдущей команды не должен заменять текущие чаты.
+    // Игнорируем ответ предыдущей команды.
     return () => { active = false; };
   }, [teamId, attempt]);
 
   const current = state.teamId === teamId;
   return {
-    items: current ? state.items : [],
+    chat: current ? state.items.find(item => item.type === 'Telegram') : undefined,
     loading: !current || state.loading,
     error: current ? state.error : null,
     reload: () => setAttempt(value => value + 1),

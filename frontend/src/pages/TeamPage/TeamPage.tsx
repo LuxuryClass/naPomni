@@ -43,7 +43,7 @@ export function TeamPage() {
 
 function TeamDetails({ team, user, onAction }: Props) {
   const navigate = useNavigate();
-  const channels = useChannels(team.id);
+  const { chat, loading, error: chatError, reload } = useChannels(team.id);
   const members = teamMembers(user, team);
   const rights = teamPermissions(team);
   const checkAction = teamActionGuard(team, members, user.id);
@@ -130,23 +130,21 @@ function TeamDetails({ team, user, onAction }: Props) {
 
       <section>
         <div className={s.actions}>
-          <h2>Каналы доставки</h2>
-          {rights.manageChannels && <Button onClick={() => setTelegram('connect')}>Подключить Telegram-чат</Button>}
+          <h2>Канал доставки</h2>
+          {rights.manageChannels && !loading && !chatError && !chat && (
+            <Button onClick={() => setTelegram('connect')}>Подключить Telegram-чат</Button>
+          )}
         </div>
-        <p>Деморежим. Чаты хранятся в браузере, сообщения в Telegram не отправляются.</p>
-        {channels.loading ? <p>Загружаем чаты…</p> : channels.error ? (
-          <p>{channels.error} <Button onClick={channels.reload}>Повторить</Button></p>
-        ) : channels.items.length === 0 ? <p>Нет подключённых Telegram-чатов.</p> : (
-          <ul>
-            {channels.items.map(channel => (
-              <li key={channel.channelTargetId} className={s.channel}>
-                <span>{channel.title}</span>
-                <span>{channel.type}</span>
-                {rights.manageChannels && <Button use="text" onClick={() => setTelegram(channel)}>Отключить</Button>}
-                {channel.errorMessage && <span className={s.danger}>{channel.errorMessage}</span>}
-              </li>
-            ))}
-          </ul>
+        <p>Деморежим. Сообщения в Telegram не отправляются.</p>
+        {loading ? <p>Загружаем чат…</p> : chatError ? (
+          <p>{chatError} <Button onClick={reload}>Повторить</Button></p>
+        ) : !chat ? <p>Telegram-чат не подключён.</p> : (
+          <div className={s.channel}>
+            <span>{chat.title}</span>
+            <span>{chat.type}</span>
+            {rights.manageChannels && <Button use="text" onClick={() => setTelegram(chat)}>Отключить</Button>}
+            {chat.errorMessage && <span className={s.danger}>{chat.errorMessage}</span>}
+          </div>
         )}
       </section>
 
@@ -159,7 +157,7 @@ function TeamDetails({ team, user, onAction }: Props) {
       {rights.manageChannels && telegram && <TelegramModal user={user} teamId={team.id}
         chat={telegram === 'connect' ? undefined : telegram}
         onClose={() => setTelegram(undefined)}
-        onSuccess={() => { setTelegram(undefined); channels.reload(); }} />}
+        onSuccess={() => { setTelegram(undefined); reload(); }} />}
 
       {rights.edit && editing && <TeamFormModal team={team} onClose={() => setEditing(false)} onSave={draft => {
         onAction({ type: 'edit', draft });

@@ -16,7 +16,7 @@ export function teamPermissions(team?: Team) {
     view: member,
     createReminder: member,
     editReminder: member,
-    deleteReminder: admin,
+    deleteReminder: member,
   };
 }
 

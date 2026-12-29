@@ -7,7 +7,8 @@ const key = (id: string) => 'napomni.demo.channels.' + id;
 
 function read(teamId: string): ChannelTarget[] {
   const stored = localStorage.getItem(key(teamId));
-  return stored ? JSON.parse(stored) : CHANNELS_BY_TEAM[teamId] ?? [];
+  // В старых демоданных могло быть несколько чатов. Оставляем первый.
+  return stored ? JSON.parse(stored).slice(0, 1) : CHANNELS_BY_TEAM[teamId] ?? [];
 }
 
 export async function fetchTeamChannels(teamId: string): Promise<ChannelTarget[]> {
@@ -28,12 +29,9 @@ export function connectDemoChat(user: UserProfile, binding: ReturnType<typeof st
   if (binding.used || Date.now() >= binding.expiresAt) throw new Error('Начните подключение заново.');
   const title = name.trim();
   if (!title) throw new Error('Введите название тестовой группы.');
-  const channels = read(teamId);
-  if (channels.some(c => c.title.toLowerCase() === title.toLowerCase())) {
-    throw new Error('Группа с таким названием уже подключена к команде.');
-  }
+  if (read(teamId).length) throw new Error('У команды уже есть Telegram-чат. Сначала отключите его.');
   const chat: ChannelTarget = { channelTargetId: crypto.randomUUID(), title, type: 'Telegram', errorMessage: null };
-  localStorage.setItem(key(teamId), JSON.stringify([...channels, chat]));
+  localStorage.setItem(key(teamId), JSON.stringify([chat]));
   binding.used = true;
 }
 

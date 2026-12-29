@@ -78,7 +78,7 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
               <label htmlFor={id}>{label}</label>
               <Input size="large" width="100%" id={id} type={visible[id] ? 'text' : 'password'}
                 autoComplete={id === 'current' ? 'current-password' : 'new-password'}
-                value={values[id]} disabled={saving} required error={validate && !!errors[id]}
+                value={values[id]} maxLength={100} disabled={saving} required error={validate && !!errors[id]}
                 onValueChange={value => {
                   if (id === 'current') setWrongPassword(false);
                   setValues({ ...values, [id]: value });

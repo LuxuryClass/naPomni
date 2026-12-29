@@ -45,7 +45,7 @@ export function TelegramModal({ user, teamId, chat, onClose, onSuccess }: Props)
         setBusy(true);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось изменить список чатов.');
+      setError(e instanceof Error ? e.message : 'Не удалось изменить подключение Telegram.');
     }
   }
 
@@ -54,7 +54,7 @@ export function TelegramModal({ user, teamId, chat, onClose, onSuccess }: Props)
       <ConfirmModal title="Отключить Telegram-чат?" actionsClassName={s.actions}
         confirmText="Отключить" cancelText="Отмена" onConfirm={submit} onCancel={onClose}>
         <div className={s.dialog}>
-          <p>«{chat.title}» исчезнет из списка чатов для новых напоминаний этой команды.</p>
+          <p>Напоминания команды больше не будут приходить в чат «{chat.title}».</p>
           {error && <span role="alert" className={s.danger}>{error}</span>}
         </div>
       </ConfirmModal>

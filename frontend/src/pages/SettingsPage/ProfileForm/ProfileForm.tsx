@@ -11,6 +11,12 @@ import s from './ProfileForm.module.css';
 
 type Draft = Pick<UserProfile, 'name' | 'lastName'>;
 
+function fieldError(field: keyof Draft, value: string) {
+  if (field === 'name' && !value.trim()) return 'Введите имя';
+  if (/\p{Cc}/u.test(value)) return 'Удалите управляющие символы';
+  return '';
+}
+
 interface Props {
   draft: Draft;
   onChange: (draft: Draft) => void;
@@ -30,7 +36,7 @@ export function ProfileForm({ draft, onChange, dirty, onCancel }: Props) {
     setValidate(true);
     const name = draft.name.trim();
     const lastName = draft.lastName.trim();
-    if (!name || !lastName) return;
+    if (fieldError('name', draft.name) || fieldError('lastName', draft.lastName)) return;
 
     setSaving(true);
     try {
@@ -67,14 +73,15 @@ export function ProfileForm({ draft, onChange, dirty, onCancel }: Props) {
       <div className={s.names}>
         {(['lastName', 'name'] as const).map(field => {
           const label = field === 'name' ? 'Имя' : 'Фамилия';
-          const error = validate && !draft[field].trim();
+          const error = validate && fieldError(field, draft[field]);
           return (
             <div key={field} className={s.field}>
               <label htmlFor={field}>{label}</label>
               <Input id={field} autoComplete={field === 'name' ? 'given-name' : 'family-name'}
-                size="large" width="100%" value={draft[field]} required disabled={saving} error={error}
+                size="large" width="100%" value={draft[field]} required={field === 'name'} maxLength={100}
+                disabled={saving} error={!!error}
                 onValueChange={value => onChange({ ...draft, [field]: value })} placeholder={label} />
-              {error && <span className={shared.error} role="alert">Введите {field === 'name' ? 'имя' : 'фамилию'}</span>}
+              {error && <span className={shared.error} role="alert">{error}</span>}
             </div>
           );
         })}
