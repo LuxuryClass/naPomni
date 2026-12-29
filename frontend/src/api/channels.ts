@@ -11,8 +11,9 @@ function read(teamId: string): ChannelTarget[] {
   return stored ? JSON.parse(stored).slice(0, 1) : CHANNELS_BY_TEAM[teamId] ?? [];
 }
 
-export async function fetchTeamChannels(teamId: string): Promise<ChannelTarget[]> {
+export async function fetchTeamChannels(teamId: string, signal?: AbortSignal): Promise<ChannelTarget[]> {
   await new Promise<void>(resolve => setTimeout(resolve, 250));
+  signal?.throwIfAborted();
   if (!teamId) return [];
   requireTeamPermission(currentUser(), teamId, 'view');
   return read(teamId).map(channel => ({ ...channel }));

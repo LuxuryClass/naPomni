@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as api from '../api/reminders';
+import { errorMessage } from '../api/client';
 import type { Reminder, ReminderDraft } from '../types';
 
 export function useReminders() {
@@ -12,8 +13,8 @@ export function useReminders() {
     setError(null);
     try {
       setItems(await api.fetchReminders());
-    } catch {
-      setError('Не удалось загрузить напоминания. Попробуйте ещё раз.');
+    } catch (reason) {
+      setError(errorMessage(reason, 'Не удалось загрузить напоминания. Попробуйте ещё раз.'));
     } finally {
       setLoading(false);
     }

@@ -1,4 +1,7 @@
+import type { ApiErrorDto } from './dto';
+
 const API_BASE_URL = '/api';
+const TIMEOUT_MS = 15_000;
 
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -6,10 +9,17 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-interface ApiErrorDto {
-  code?: string;
-  message?: string;
-  errors?: Record<string, string[]>;
+function defaultMessage(status: number) {
+  switch (status) {
+    case 0: return 'Сервер недоступен. Проверьте подключение и повторите попытку.';
+    case 400: return 'Проверьте введённые данные.';
+    case 401: return 'Войдите в аккаунт.';
+    case 403: return 'Недостаточно прав для этого действия.';
+    case 404: return 'Запрошенные данные не найдены.';
+    case 409: return 'Данные изменились. Обновите их и повторите попытку.';
+    case 429: return 'Слишком много запросов. Попробуйте позже.';
+    default: return status >= 500 ? 'Ошибка сервера. Попробуйте позже.' : `Ошибка запроса (HTTP ${status}).`;
+  }
 }
 
 export class ApiError extends Error {
@@ -18,12 +28,24 @@ export class ApiError extends Error {
   readonly errors?: Record<string, string[]>;
 
   constructor(status: number, details: ApiErrorDto = {}) {
-    super(details.message || `Ошибка запроса к API (HTTP ${status})`);
+    const fieldError = Object.values(details.errors ?? {}).flat()[0];
+    super(details.message || fieldError || defaultMessage(status));
     this.name = 'ApiError';
     this.status = status;
     this.code = details.code;
     this.errors = details.errors;
   }
+}
+
+export function errorMessage(error: unknown, fallback: string) {
+  return error instanceof ApiError ? error.message : fallback;
+}
+
+function connectionError(error: unknown) {
+  if (error instanceof DOMException && error.name === 'TimeoutError') {
+    return new ApiError(0, { code: 'timeout', message: 'Сервер не ответил вовремя. Повторите попытку.' });
+  }
+  return new ApiError(0, { code: 'network_error' });
 }
 
 function parseError(text: string): ApiErrorDto {
@@ -49,21 +71,35 @@ export async function request(path: string, { method = 'GET', body, signal }: Re
   const headers = new Headers({ Accept: 'application/json' });
   if (body !== undefined) headers.set('Content-Type', 'application/json');
 
-  const response = await fetch(`${API_BASE_URL}/${path.replace(/^\/+/, '')}`, {
-    method,
-    headers,
-    credentials: 'same-origin',
-    body: JSON.stringify(body),
-    signal,
-  });
-
-  if (!response.ok) throw new ApiError(response.status, parseError(await response.text()));
-  return response;
+  const payload = JSON.stringify(body);
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  try {
+    const response = await fetch(`${API_BASE_URL}/${path.replace(/^\/+/, '')}`, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      body: payload,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (!response.ok) throw new ApiError(response.status, parseError(await response.text()));
+    return response;
+  } catch (error) {
+    if (error instanceof ApiError || signal?.aborted) throw error;
+    throw connectionError(error);
+  }
 }
 
 export async function requestJson<T>(path: string, options?: RequestOptions): Promise<T> {
   const response = await request(path, options);
-  return response.json();
+  try {
+    return await response.json() as T;
+  } catch (error) {
+    if (options?.signal?.aborted) throw error;
+    if (error instanceof SyntaxError) {
+      throw new ApiError(response.status, { code: 'invalid_json', message: 'Сервер вернул некорректный ответ.' });
+    }
+    throw connectionError(error);
+  }
 }
 
 export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {

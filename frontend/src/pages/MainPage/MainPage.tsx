@@ -1,4 +1,5 @@
 import { useReminderFilters } from '../../hooks/useReminderFilters';
+import { errorMessage } from '../../api/client';
 import { useReminderGroups } from '../../hooks/useReminderGroups';
 import { useReminderModals } from '../../hooks/useReminderModals';
 import { useAppLayout, type ReminderView } from '../../components/layout/AppLayout';
@@ -37,7 +38,7 @@ export function MainPage() {
         show('Напоминание добавлено');
       }
     } catch (e) {
-      show('Не удалось сохранить напоминание');
+      show(errorMessage(e, 'Не удалось сохранить напоминание'));
       throw e;
     }
   };
@@ -47,8 +48,8 @@ export function MainPage() {
     if (!reminder) return;
     try {
       await update(id, { completed: !reminder.completed });
-    } catch {
-      show('Не удалось изменить статус напоминания');
+    } catch (e) {
+      show(errorMessage(e, 'Не удалось изменить статус напоминания'));
     }
   };
 

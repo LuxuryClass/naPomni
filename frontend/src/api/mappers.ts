@@ -1,20 +1,6 @@
-import type { MemberRole, Team, TeamIconName, UserProfile } from '../types';
+import type { Team, UserProfile } from '../types';
+import type { TeamDto, UserDto } from './dto';
 import { teamInitials } from '../utils/teamInitials';
-
-export interface UserDto {
-  id: string;
-  email: string;
-  firstName?: string | null;
-  lastName?: string | null;
-}
-
-export interface TeamDto {
-  teamId: string;
-  name: string;
-  role: MemberRole;
-  color?: string;
-  icon?: TeamIconName | null;
-}
 
 export function mapUser(dto: UserDto): UserProfile {
   return {
