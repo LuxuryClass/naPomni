@@ -42,7 +42,7 @@ public sealed class ReminderService
     {
         await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
-        var reminders = await reminderRepository.ListDetailsByTeamIdAsync(teamId, cancellationToken);
+        var reminders = await reminderRepository.ListDetailsByTeamIdAsync(userId, teamId, cancellationToken);
         return reminders.Select(ToResponse).ToArray();
     }
 
@@ -173,7 +173,7 @@ public sealed class ReminderService
     {
         await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
-        var details = await FindDetailsAsync(teamId, reminderId, cancellationToken);
+        var details = await FindDetailsAsync(userId, teamId, reminderId, cancellationToken);
         return ToResponse(details);
     }
 
@@ -204,7 +204,7 @@ public sealed class ReminderService
         reminderRepository.Add(reminder);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var details = await FindDetailsAsync(teamId, reminder.Id, cancellationToken);
+        var details = await FindDetailsAsync(userId, teamId, reminder.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return ToResponse(details);
     }
@@ -248,7 +248,7 @@ public sealed class ReminderService
         reminder.Description = draft.Description;
 
         await SaveChangesAsync(reminder, cancellationToken);
-        var details = await FindDetailsAsync(teamId, reminderId, cancellationToken);
+        var details = await FindDetailsAsync(userId, teamId, reminderId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return ToResponse(details);
     }
@@ -446,9 +446,13 @@ public sealed class ReminderService
         return reminder;
     }
 
-    private async Task<ReminderDetails> FindDetailsAsync(Guid teamId, Guid reminderId, CancellationToken cancellationToken)
+    private async Task<ReminderDetails> FindDetailsAsync(
+        Guid userId,
+        Guid teamId,
+        Guid reminderId,
+        CancellationToken cancellationToken)
     {
-        return await reminderRepository.FindDetailsAsync(teamId, reminderId, cancellationToken)
+        return await reminderRepository.FindDetailsAsync(userId, teamId, reminderId, cancellationToken)
             ?? throw new NotFoundException("Напоминание не найдено.");
     }
 

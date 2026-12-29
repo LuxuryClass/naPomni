@@ -8,7 +8,11 @@ public interface IReminderRepository
 
     Task<Reminder?> FindByIdForUpdateAsync(Guid teamId, Guid reminderId, CancellationToken cancellationToken);
 
-    Task<ReminderDetails?> FindDetailsAsync(Guid teamId, Guid reminderId, CancellationToken cancellationToken);
+    Task<ReminderDetails?> FindDetailsAsync(
+        Guid userId,
+        Guid teamId,
+        Guid reminderId,
+        CancellationToken cancellationToken);
 
     Task<ReminderDetails?> FindDetailsForDateAsync(
         Guid teamId,
@@ -18,7 +22,10 @@ public interface IReminderRepository
 
     Task<DateOnly?> GetLastScheduleBoundaryAsync(Guid reminderId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<ReminderDetails>> ListDetailsByTeamIdAsync(Guid teamId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ReminderDetails>> ListDetailsByTeamIdAsync(
+        Guid userId,
+        Guid teamId,
+        CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ReminderDetails>> ListCandidatesForRangeAsync(
         Guid userId,

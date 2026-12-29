@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Reminders.Core.Database;
 using Reminders.Core.Models;
@@ -35,9 +36,13 @@ public sealed class ReminderRepository : IReminderRepository
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    public Task<ReminderDetails?> FindDetailsAsync(Guid teamId, Guid reminderId, CancellationToken cancellationToken)
+    public Task<ReminderDetails?> FindDetailsAsync(
+        Guid userId,
+        Guid teamId,
+        Guid reminderId,
+        CancellationToken cancellationToken)
     {
-        var reminders = dbContext.Reminders.Where(reminder => reminder.TeamId == teamId && reminder.Id == reminderId);
+        var reminders = VisibleReminders(userId, teamId).Where(reminder => reminder.Id == reminderId);
         return QueryDetails(reminders).SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -59,10 +64,11 @@ public sealed class ReminderRepository : IReminderRepository
     }
 
     public async Task<IReadOnlyList<ReminderDetails>> ListDetailsByTeamIdAsync(
+        Guid userId,
         Guid teamId,
         CancellationToken cancellationToken)
     {
-        var reminders = dbContext.Reminders.Where(reminder => reminder.TeamId == teamId);
+        var reminders = VisibleReminders(userId, teamId);
         return await QueryDetails(reminders).ToListAsync(cancellationToken);
     }
 
@@ -76,18 +82,22 @@ public sealed class ReminderRepository : IReminderRepository
         var start = fromDate.ToDateTime(TimeOnly.MinValue);
         var end = toDate.ToDateTime(TimeOnly.MaxValue);
 
-        var reminders = dbContext.Reminders
-            .Where(reminder => teamId == null || reminder.TeamId == teamId)
-            .Where(reminder => dbContext.TeamMembers.Any(member => member.TeamId == reminder.TeamId
-                && member.UserId == userId
-                && member.User.DeactivatedAt == null))
+        var reminders = VisibleReminders(userId, teamId)
             .Where(reminder => (reminder.StartLocal <= end
                     && (reminder.StartLocal >= start || reminder.RepeatUnit != null))
                 || dbContext.ReminderScheduleVersions.Any(version => version.ReminderId == reminder.Id
                     && fromDate < version.ValidUntilExclusive
                     && version.StartLocal <= end));
 
-        return await QueryOccurrenceDetails(reminders, fromDate, toDate).ToListAsync(cancellationToken);
+        var query = QueryOccurrenceDetails(reminders, fromDate, toDate);
+        if (dbContext.Database.CurrentTransaction is not null)
+            return await query.AsSingleQuery().ToListAsync(cancellationToken);
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead, cancellationToken);
+        var candidates = await query.ToListAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return candidates;
     }
 
     public Task<ReminderCompletion?> FindCompletionAsync(
@@ -214,6 +224,15 @@ public sealed class ReminderRepository : IReminderRepository
 
         if (utcNow.Kind != DateTimeKind.Utc)
             throw new ArgumentException("Время должно быть задано в UTC.", nameof(utcNow));
+    }
+
+    private IQueryable<Reminder> VisibleReminders(Guid userId, Guid? teamId)
+    {
+        return dbContext.Reminders
+            .Where(reminder => teamId == null || reminder.TeamId == teamId)
+            .Where(reminder => dbContext.TeamMembers.Any(member => member.TeamId == reminder.TeamId
+                && member.UserId == userId
+                && member.User.DeactivatedAt == null));
     }
 
     private IQueryable<ReminderDetails> QueryOccurrenceDetails(
