@@ -40,6 +40,7 @@ public class ChannelBindingServiceTests
         var bound = await bindingService.TryBindAsync(Request, cancellationToken);
 
         Assert.True(bound);
+        Assert.Null(binding.FailureReason);
         Assert.Equal(UtcNow, binding.UsedAt);
         var target = Assert.Single(stagedTargets);
         Assert.NotEqual(Guid.Empty, target.Id);
@@ -63,6 +64,7 @@ public class ChannelBindingServiceTests
         var bound = await bindingService.TryBindAsync(Request, cancellationToken);
 
         Assert.False(bound);
+        Assert.Null(binding.FailureReason);
         Assert.Null(binding.UsedAt);
         channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
     }
@@ -79,6 +81,7 @@ public class ChannelBindingServiceTests
 
         Assert.False(bound);
         Assert.Equal(usedAt, binding.UsedAt);
+        Assert.Null(binding.FailureReason);
         channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
     }
 
@@ -97,7 +100,7 @@ public class ChannelBindingServiceTests
     }
 
     [Fact]
-    public async Task KeepsCodeAvailableWhenTargetIsAlreadyBound()
+    public async Task FailsBindingWhenTargetIsAlreadyBound()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var binding = SetUpBinding(cancellationToken);
@@ -108,6 +111,7 @@ public class ChannelBindingServiceTests
 
         Assert.False(bound);
         Assert.Null(binding.UsedAt);
+        Assert.Contains("другой команде", binding.FailureReason);
         channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
     }
 
@@ -122,13 +126,14 @@ public class ChannelBindingServiceTests
         Assert.False(await bindingService.TryBindAsync(Request, token));
 
         Assert.Null(binding.UsedAt);
+        Assert.Contains("замену чата", binding.FailureReason);
         channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
     }
 
     [Theory]
-    [InlineData("-100")]
-    [InlineData("-200")]
-    public async Task KeepsCurrentChatWhenReplacementIsTheSameOrAlreadyTaken(string address)
+    [InlineData("-100", "Этот чат уже подключён.")]
+    [InlineData("-200", "другой команде")]
+    public async Task KeepsCurrentChatWhenReplacementIsTheSameOrAlreadyTaken(string address, string reason)
     {
         var token = TestContext.Current.CancellationToken;
         var binding = SetUpBinding(token);
@@ -137,6 +142,7 @@ public class ChannelBindingServiceTests
 
         Assert.False(await bindingService.TryBindAsync(Request with { Address = address }, token));
 
+        Assert.Contains(reason, binding.FailureReason);
         Assert.Null(binding.UsedAt);
         await channelRepository.DidNotReceive().DetachTargetAsync(
             binding.TeamId, current.Id, Arg.Any<DateTime>(), token);
@@ -154,6 +160,7 @@ public class ChannelBindingServiceTests
         Assert.False(await bindingService.TryBindAsync(Request, token));
 
         Assert.Null(binding.UsedAt);
+        Assert.Contains("больше не подключён", binding.FailureReason);
         await channelRepository.Received(1).DetachTargetAsync(binding.TeamId, current.Id, UtcNow, token);
         channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
     }
@@ -168,9 +175,41 @@ public class ChannelBindingServiceTests
         Assert.False(await bindingService.TryBindAsync(Request, token));
 
         Assert.Null(binding.UsedAt);
+        Assert.Contains("исходный чат", binding.FailureReason);
         Assert.Equal("Бот удалён", current.BrokenReason);
         Assert.Equal("Старое название", current.Title);
         channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
+    }
+
+    [Theory]
+    [InlineData(ChannelBindingKind.Replace)]
+    [InlineData(ChannelBindingKind.Reconnect)]
+    public async Task FailsWhenOriginalChatIsNoLongerActive(ChannelBindingKind kind)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var binding = SetUpBinding(token);
+        binding.Kind = kind;
+        binding.TargetId = Guid.NewGuid();
+
+        Assert.False(await bindingService.TryBindAsync(Request, token));
+
+        Assert.Contains("больше не подключён", binding.FailureReason);
+        Assert.Null(binding.UsedAt);
+        channelRepository.DidNotReceive().AddTarget(Arg.Any<ChannelTarget>());
+    }
+
+    [Fact]
+    public async Task DatabaseErrorDoesNotFinishBinding()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var binding = SetUpBinding(token);
+        channelRepository.TargetExistsAsync(Request.Type, Request.Address, token)
+            .Returns(Task.FromException<bool>(new TimeoutException()));
+
+        await Assert.ThrowsAsync<TimeoutException>(() => bindingService.TryBindAsync(Request, token));
+
+        Assert.Null(binding.FailureReason);
+        Assert.Null(binding.UsedAt);
     }
 
     private ChannelTarget SetUpCurrentTarget(

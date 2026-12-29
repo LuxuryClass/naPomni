@@ -186,6 +186,48 @@ public class ChannelUpdatesTests : IClassFixture<PostgresFixture>
         Assert.Equal(scenario.UtcNow, (await db.ChannelBindings.SingleAsync(token)).UsedAt);
     }
 
+    [Fact]
+    public async Task FailedReconnectionCommitsReasonWithOffsetAndRejectsReuseOfCode()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var lastUpdateAt = scenario.UtcNow.AddMinutes(-1);
+        await scenario.SeedAsync(token, 101, lastUpdateAt, scenario.Request);
+        var targetId = await SeedCurrentTargetAsync(ChannelBindingKind.Reconnect, token);
+        var wrongChat = scenario.Request with { Address = "-999" };
+        scenario.ReturnUpdates(101, new ChannelUpdate(101, wrongChat));
+
+        await RejectCommitAtOffset102Async(token);
+        await scenario.AssertStateAsync(101, lastUpdateAt, token);
+        await using (var afterRollback = fixture.CreateDbContext())
+        {
+            Assert.Null((await afterRollback.ChannelBindings.SingleAsync(token)).FailureReason);
+        }
+
+        await scenario.ReceiveAsync(token);
+        await scenario.AssertStateAsync(102, scenario.UtcNow, token);
+        string? reason;
+        await using (var afterFailure = fixture.CreateDbContext())
+        {
+            var binding = await afterFailure.ChannelBindings.SingleAsync(token);
+            Assert.Null(binding.UsedAt);
+            reason = binding.FailureReason;
+            Assert.Contains("исходный чат", reason);
+        }
+
+        // Даже из правильного чата нельзя повторно использовать код завершённой попытки.
+        scenario.ReturnUpdates(102, new ChannelUpdate(102, scenario.Request));
+        await scenario.ReceiveAsync(token);
+        await scenario.AssertStateAsync(103, scenario.UtcNow, token);
+        await using var db = fixture.CreateDbContext();
+        var saved = await db.ChannelBindings.SingleAsync(token);
+        Assert.Equal(reason, saved.FailureReason);
+        Assert.Null(saved.UsedAt);
+        var target = await db.ChannelTargets.SingleAsync(token);
+        Assert.Equal(targetId, target.Id);
+        Assert.NotNull(target.BrokenReason);
+        Assert.Null(target.DetachedAt);
+    }
+
     private async Task<Guid> SeedCurrentTargetAsync(ChannelBindingKind kind, CancellationToken token)
     {
         await using var db = fixture.CreateDbContext();

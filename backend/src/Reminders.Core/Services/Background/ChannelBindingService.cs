@@ -7,6 +7,9 @@ namespace Reminders.Core.Services;
 
 public sealed class ChannelBindingService
 {
+    private const string ChatTaken = "Этот чат уже подключён к другой команде. Создайте новую ссылку и выберите другой чат.";
+    private const string ChatUnavailable = "Исходный чат больше не подключён. Обновите список чатов и повторите попытку.";
+
     private readonly IChannelRepository channelRepository;
     private readonly TimeProvider timeProvider;
 
@@ -69,11 +72,11 @@ public sealed class ChannelBindingService
         ChannelBinding binding, ChannelBindingRequest request, DateTime utcNow, CancellationToken cancellationToken)
     {
         var targets = await channelRepository.ListTargetsAsync(binding.TeamId, cancellationToken);
-        if (targets.Any(target => target.Type == request.Type)
-            || await channelRepository.TargetExistsAsync(request.Type, request.Address, cancellationToken))
-        {
-            return false;
-        }
+        if (targets.Any(target => target.Type == request.Type))
+            return Fail(binding, "У команды уже есть подключённый чат. Выберите замену чата.");
+
+        if (await channelRepository.TargetExistsAsync(request.Type, request.Address, cancellationToken))
+            return Fail(binding, ChatTaken);
 
         AddTarget(binding.TeamId, request, utcNow);
         return true;
@@ -83,14 +86,17 @@ public sealed class ChannelBindingService
         ChannelBinding binding, ChannelBindingRequest request, DateTime utcNow, CancellationToken cancellationToken)
     {
         var current = await FindCurrentTargetAsync(binding, cancellationToken);
-        if (current is null || current.Address == request.Address
-            || await channelRepository.TargetExistsAsync(request.Type, request.Address, cancellationToken))
-        {
-            return false;
-        }
+        if (current is null)
+            return Fail(binding, ChatUnavailable);
+
+        if (current.Address == request.Address)
+            return Fail(binding, "Этот чат уже подключён. Создайте новую ссылку и выберите другой чат.");
+
+        if (await channelRepository.TargetExistsAsync(request.Type, request.Address, cancellationToken))
+            return Fail(binding, ChatTaken);
 
         if (!await channelRepository.DetachTargetAsync(binding.TeamId, current.Id, utcNow, cancellationToken))
-            return false;
+            return Fail(binding, ChatUnavailable);
 
         AddTarget(binding.TeamId, request, utcNow);
         return true;
@@ -100,13 +106,22 @@ public sealed class ChannelBindingService
         ChannelBinding binding, ChannelBindingRequest request, CancellationToken cancellationToken)
     {
         var current = await FindCurrentTargetAsync(binding, cancellationToken);
-        if (current is null || current.Address != request.Address)
-            return false;
+        if (current is null)
+            return Fail(binding, ChatUnavailable);
+
+        if (current.Address != request.Address)
+            return Fail(binding, "Выбран другой чат. Создайте новую ссылку и выберите исходный чат.");
 
         current.Title = request.Title;
         current.ChatLink = request.ChatLink;
         current.BrokenReason = null;
         return true;
+    }
+
+    private static bool Fail(ChannelBinding binding, string reason)
+    {
+        binding.FailureReason = reason;
+        return false;
     }
 
     private async Task<ChannelTarget?> FindCurrentTargetAsync(ChannelBinding binding, CancellationToken cancellationToken)
