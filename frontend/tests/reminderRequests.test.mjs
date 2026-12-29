@@ -1,15 +1,9 @@
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
 import test from 'node:test';
+import { expectRequests, loadApi } from './helpers/requests.mjs';
 
-const hooks = registerHooks({
-  resolve(specifier, context, next) {
-    return next(specifier.startsWith('.') && !specifier.endsWith('.ts') ? specifier + '.ts' : specifier, context);
-  },
-});
-const api = await import('../src/api/reminderRequests.ts');
-const { fetchDayReminders, fetchCalendar, fetchArchive } = await import('../src/api/occurrences.ts');
-hooks.deregister();
+const api = await loadApi('reminderRequests');
+const { fetchDayReminders, fetchCalendar, fetchArchive } = await loadApi('occurrences');
 
 const settings = {
   title: 'Отчёт', description: '', startLocal: '2026-12-01T10:00:00',
@@ -24,18 +18,6 @@ const occurrence = {
   ...reminder, occurrenceDate: '2026-12-08', scheduledAt: '2026-12-08T07:00:00Z',
   status: 'Pending', completedAt: null, lastDelivery: null,
 };
-
-function expectRequests(t, expected) {
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
-    const [method, path, body, result, status = 200] = expected.shift();
-    assert.equal(url, '/api/' + path);
-    assert.equal(options.method, method);
-    assert.equal(options.credentials, 'same-origin');
-    assert.deepEqual(options.body && JSON.parse(options.body), body);
-    return result === undefined ? new Response(null, { status }) : Response.json(result, { status });
-  });
-  t.after(() => assert.equal(expected.length, 0));
-}
 
 test('расписание команды, создание, чтение, обновление версии и удаление', async t => {
   const path = 'teams/team/reminders';

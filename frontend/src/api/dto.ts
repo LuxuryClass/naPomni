@@ -1,4 +1,24 @@
-import type { LastDelivery, ReminderOccurrence, MemberRole, RepeatUnit, TeamIconName } from '../types';
+import type { ChannelTarget, LastDelivery, ReminderOccurrence, MemberRole, RepeatUnit, TeamIconName } from '../types';
+
+export interface ChannelTargetDto extends ChannelTarget {
+  chatLink: string | null;
+}
+
+interface ChannelBindingBase {
+  bindingId: string;
+  kind: 'Connect' | 'Replace' | 'Reconnect';
+  expiresAt: string;
+}
+
+export interface ChannelBindingDto extends ChannelBindingBase {
+  link: string;
+}
+
+export interface ChannelBindingStatusDto extends ChannelBindingBase {
+  targetId: string | null;
+  status: 'Pending' | 'Completed' | 'Cancelled' | 'Expired' | 'Failed';
+  errorMessage: string | null;
+}
 
 export interface UserDto {
   id: string;

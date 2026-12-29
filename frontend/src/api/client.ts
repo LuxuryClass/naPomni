@@ -89,17 +89,25 @@ export async function request(path: string, { method = 'GET', body, signal }: Re
   }
 }
 
-export async function requestJson<T>(path: string, options?: RequestOptions): Promise<T> {
-  const response = await request(path, options);
+async function readJson<T>(response: Response, signal?: AbortSignal): Promise<T> {
   try {
     return await response.json() as T;
   } catch (error) {
-    if (options?.signal?.aborted) throw error;
+    if (signal?.aborted) throw error;
     if (error instanceof SyntaxError) {
       throw new ApiError(response.status, { code: 'invalid_json', message: 'Сервер вернул некорректный ответ.' });
     }
     throw connectionError(error);
   }
+}
+
+export async function requestJson<T>(path: string, options?: RequestOptions): Promise<T> {
+  return readJson<T>(await request(path, options), options?.signal);
+}
+
+export async function getOptionalJson<T>(path: string, signal?: AbortSignal): Promise<T | null> {
+  const response = await request(path, { signal });
+  return response.status === 204 ? null : readJson<T>(response, signal);
 }
 
 export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
