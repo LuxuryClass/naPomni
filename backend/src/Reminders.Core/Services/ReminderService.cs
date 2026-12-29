@@ -72,7 +72,8 @@ public sealed class ReminderService
             var completedAt = details.Completion is { ReopenedAt: null } completion
                 ? completion.CompletedAt
                 : (DateTime?)null;
-            occurrences.Add(ToOccurrenceResponse(details, occurrenceDate, scheduledAt, completedAt, utcNow));
+            var localToday = GetLocalDate(utcNow, zone);
+            occurrences.Add(ToOccurrenceResponse(details, occurrenceDate, scheduledAt, completedAt, localToday));
         }
 
         return occurrences.OrderBy(item => item.ScheduledAt)
@@ -95,7 +96,8 @@ public sealed class ReminderService
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await teamAccess.RequireMembershipForUpdateAsync(userId, teamId, cancellationToken);
         RequestValidator.Validate(request);
 
         var reminder = CreateDraft(
@@ -115,6 +117,7 @@ public sealed class ReminderService
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var details = await FindDetailsAsync(teamId, reminder.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return ToResponse(details);
     }
 
@@ -220,8 +223,12 @@ public sealed class ReminderService
 
         var scheduledAt = GetScheduledAt(reminder, date, zone)
             ?? throw new ValidationException("На выбранную дату напоминание не запланировано.");
-        var completion = await reminderRepository.FindCompletionAsync(teamId, reminderId, date, cancellationToken);
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var localToday = GetLocalDate(utcNow, zone);
+        if (!completed && date < localToday)
+            throw new ValidationException("Нельзя вернуть в работу напоминание за прошедший день.");
+
+        var completion = await reminderRepository.FindCompletionAsync(teamId, reminderId, date, cancellationToken);
         if (completed && completion is not { ReopenedAt: null })
         {
             completion = MarkCompleted(completion, reminderId, date, userId, utcNow);
@@ -240,7 +247,7 @@ public sealed class ReminderService
         var details = await FindDetailsAsync(teamId, reminderId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         var completedAt = completed ? completion?.CompletedAt : null;
-        return ToOccurrenceResponse(details, date, scheduledAt, completedAt, utcNow);
+        return ToOccurrenceResponse(details, date, scheduledAt, completedAt, localToday);
     }
 
     private async Task ResetChangedCompletionsAsync(
@@ -346,6 +353,9 @@ public sealed class ReminderService
         RepeatUnit? repeatUnit,
         int? repeatEvery)
     {
+        if (title.Any(character => char.IsControl(character) || character is '\u2028' or '\u2029'))
+            throw new ValidationException("Укажите название напоминания в одну строку без управляющих символов.");
+
         if (startLocal is not DateTime start || start.Kind != DateTimeKind.Unspecified)
             throw new ValidationException("Укажите дату и время без UTC и смещения, а часовой пояс передайте отдельно.");
 
@@ -372,6 +382,11 @@ public sealed class ReminderService
             RepeatUnit = repeatUnit,
             RepeatEvery = repeatEvery
         };
+    }
+
+    private static DateOnly GetLocalDate(DateTime utcNow, TimeZoneInfo zone)
+    {
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcNow, zone));
     }
 
     private static DateTime? GetScheduledAt(Reminder reminder, DateOnly date, TimeZoneInfo zone)
@@ -465,9 +480,9 @@ public sealed class ReminderService
         DateOnly date,
         DateTime scheduledAt,
         DateTime? completedAt,
-        DateTime utcNow)
+        DateOnly localToday)
     {
-        var status = scheduledAt <= utcNow ? ReminderStatus.Overdue : ReminderStatus.Pending;
+        var status = date < localToday ? ReminderStatus.Overdue : ReminderStatus.Pending;
         var response = new ReminderOccurrenceResponse
         {
             OccurrenceDate = date,
