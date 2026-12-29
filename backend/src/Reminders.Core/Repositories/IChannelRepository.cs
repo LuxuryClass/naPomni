@@ -7,9 +7,12 @@ public interface IChannelRepository
 {
     Task<ChannelBinding?> FindBindingForUpdateAsync(string codeHash, CancellationToken cancellationToken);
 
-    Task<ChannelBinding?> FindBindingAsync(Guid teamId, Guid bindingId, CancellationToken cancellationToken);
-
-    Task<ChannelBinding?> FindLatestBindingAsync(Guid teamId, ChannelType type, CancellationToken cancellationToken);
+    Task<ChannelBinding?> FindBindingForAdministratorAsync(
+        Guid userId,
+        Guid teamId,
+        ChannelType type,
+        Guid? bindingId,
+        CancellationToken cancellationToken);
 
     Task<int> CancelPendingBindingsAsync(
         Guid teamId,
@@ -21,6 +24,11 @@ public interface IChannelRepository
     Task<ChannelTarget?> FindTargetAsync(Guid teamId, Guid targetId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ChannelTarget>> ListTargetsAsync(Guid teamId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ChannelTarget>> ListTargetsForMemberAsync(
+        Guid userId,
+        Guid teamId,
+        CancellationToken cancellationToken);
 
     Task<bool> DetachTargetAsync(Guid teamId, Guid targetId, DateTime utcNow, CancellationToken cancellationToken);
 

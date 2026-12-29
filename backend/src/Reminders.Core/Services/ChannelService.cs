@@ -70,9 +70,8 @@ public sealed class ChannelService
         CancellationToken cancellationToken)
     {
         await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
-        var binding = bindingId is Guid id
-            ? await channelRepository.FindBindingAsync(teamId, id, cancellationToken)
-            : await channelRepository.FindLatestBindingAsync(teamId, channelConnector.Type, cancellationToken);
+        var binding = await channelRepository.FindBindingForAdministratorAsync(
+            userId, teamId, channelConnector.Type, bindingId, cancellationToken);
 
         if (binding is null)
         {
@@ -97,7 +96,8 @@ public sealed class ChannelService
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
-        var binding = await channelRepository.FindBindingAsync(teamId, bindingId, cancellationToken)
+        var binding = await channelRepository.FindBindingForAdministratorAsync(
+            userId, teamId, channelConnector.Type, bindingId, cancellationToken)
             ?? throw new NotFoundException(BindingNotFoundMessage);
 
         var cancelled = await channelRepository.CancelPendingBindingsAsync(
@@ -135,6 +135,7 @@ public sealed class ChannelService
             throw new ConflictException(ErrorCodes.ChannelBindingConflict, "Чат уже доступен.");
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        utcNow = utcNow.AddTicks(-(utcNow.Ticks % TimeSpan.TicksPerMicrosecond));
         await channelRepository.CancelPendingBindingsAsync(teamId, channelConnector.Type, null, utcNow, cancellationToken);
 
         var binding = new ChannelBinding
@@ -166,7 +167,7 @@ public sealed class ChannelService
     {
         await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
 
-        var targets = await channelRepository.ListTargetsAsync(teamId, cancellationToken);
+        var targets = await channelRepository.ListTargetsForMemberAsync(userId, teamId, cancellationToken);
         return targets.Select(ToResponse).ToArray();
     }
 

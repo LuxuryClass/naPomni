@@ -148,8 +148,8 @@ public class DeliveryRepository : IDeliveryRepository
     }
 
     public async Task<bool> TryRequeueFailedAsync(
-        Guid teamId, 
-        Guid deliveryId, 
+        Guid teamId,
+        Guid deliveryId,
         int expectedAttempts,
         DateTime nextAttemptAtUtc,
         CancellationToken cancellationToken)
@@ -164,6 +164,7 @@ public class DeliveryRepository : IDeliveryRepository
                     && target.DetachedAt == null))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(delivery => delivery.Status, DeliveryStatus.Pending)
+                .SetProperty(delivery => delivery.LastError, (string?)null)
                 .SetProperty(delivery => delivery.NextAttemptAt, nextAttemptAtUtc), cancellationToken);
 
         return updatedCount == 1;

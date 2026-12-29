@@ -36,19 +36,24 @@ public sealed class ChannelRepository : IChannelRepository
             .SingleOrDefaultAsync(binding => binding.TeamId == teamId && binding.CodeHash == codeHash, cancellationToken);
     }
 
-    public Task<ChannelBinding?> FindBindingAsync(Guid teamId, Guid bindingId, CancellationToken cancellationToken)
-    {
-        return dbContext.ChannelBindings.AsNoTracking()
-            .SingleOrDefaultAsync(binding => binding.TeamId == teamId && binding.Id == bindingId, cancellationToken);
-    }
-
-    public Task<ChannelBinding?> FindLatestBindingAsync(
+    public Task<ChannelBinding?> FindBindingForAdministratorAsync(
+        Guid userId,
         Guid teamId,
         ChannelType type,
+        Guid? bindingId,
         CancellationToken cancellationToken)
     {
-        return dbContext.ChannelBindings.AsNoTracking()
+        var bindings = dbContext.ChannelBindings.AsNoTracking()
             .Where(binding => binding.TeamId == teamId && binding.Type == type)
+            .Where(binding => dbContext.TeamMembers.Any(member => member.TeamId == binding.TeamId
+                && member.UserId == userId
+                && member.Role == MemberRole.Admin
+                && member.User.DeactivatedAt == null));
+
+        if (bindingId is Guid id)
+            return bindings.SingleOrDefaultAsync(binding => binding.Id == id, cancellationToken);
+
+        return bindings
             .OrderByDescending(binding => binding.CreatedAt)
             .ThenBy(binding => binding.CancelledAt != null)
             .ThenBy(binding => binding.UsedAt != null || binding.FailureReason != null)
@@ -85,9 +90,18 @@ public sealed class ChannelRepository : IChannelRepository
 
     public async Task<IReadOnlyList<ChannelTarget>> ListTargetsAsync(Guid teamId, CancellationToken cancellationToken)
     {
-        return await dbContext.ChannelTargets
-            .AsNoTracking()
-            .Where(target => target.TeamId == teamId && target.DetachedAt == null)
+        return await ActiveTargets(teamId).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ChannelTarget>> ListTargetsForMemberAsync(
+        Guid userId,
+        Guid teamId,
+        CancellationToken cancellationToken)
+    {
+        return await ActiveTargets(teamId)
+            .Where(target => dbContext.TeamMembers.Any(member => member.TeamId == target.TeamId
+                && member.UserId == userId
+                && member.User.DeactivatedAt == null))
             .ToListAsync(cancellationToken);
     }
 
@@ -123,6 +137,13 @@ public sealed class ChannelRepository : IChannelRepository
     public void AddTarget(ChannelTarget target)
     {
         dbContext.ChannelTargets.Add(target);
+    }
+
+    private IQueryable<ChannelTarget> ActiveTargets(Guid teamId)
+    {
+        return dbContext.ChannelTargets
+            .AsNoTracking()
+            .Where(target => target.TeamId == teamId && target.DetachedAt == null);
     }
 
     private IQueryable<ChannelBinding> PendingBindings()

@@ -14,6 +14,7 @@ public static class ErrorCodes
     public const string ReminderVersionConflict = "reminder_version_conflict";
     public const string ChannelAlreadyConnected = "channel_already_connected";
     public const string ChannelBindingConflict = "channel_binding_conflict";
+    public const string ChannelBindingUnavailable = "channel_binding_unavailable";
     public const string ChannelDetached = "channel_detached";
     public const string TeamLastAdministrator = "team_last_administrator";
     public const string InviteTokenUnavailable = "invite_token_unavailable";

@@ -121,7 +121,10 @@ public static class DependencyInjection
         services.TryAddSingleton<IChannelSender, TelegramSender>();
         services.TryAddSingleton<IChannelUpdatesReader, TelegramUpdatesReader>();
         services.TryAddScoped<IChannelConnector>(provider =>
-            new TelegramConnector(provider.GetRequiredService<ITelegramBotClient>));
+            new TelegramConnector(
+                provider.GetRequiredService<ITelegramBotClient>,
+                provider.GetRequiredService<ILogger<TelegramConnector>>()
+            ));
     }
 
     private static void AddTelegramReceiverServices(
