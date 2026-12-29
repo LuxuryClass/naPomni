@@ -58,6 +58,7 @@ public sealed class ReminderService
         foreach (var details in candidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            ApplyScheduleVersion(details);
             if (!TimeZoneInfo.TryFindSystemTimeZoneById(details.Reminder.TimeZoneId, out var zone))
             {
                 logger.LogWarning(
@@ -146,8 +147,7 @@ public sealed class ReminderService
             || reminder.RepeatEvery != draft.RepeatEvery)
         {
             var utcNow = timeProvider.GetUtcNow().UtcDateTime;
-            SetNextOccurrence(draft, utcNow, isUpdate: true);
-            await ResetChangedCompletionsAsync(reminder, draft, utcNow, cancellationToken);
+            await RescheduleAsync(reminder, draft, utcNow, cancellationToken);
 
             reminder.StartLocal = draft.StartLocal;
             reminder.TimeZoneId = draft.TimeZoneId;
@@ -216,8 +216,11 @@ public sealed class ReminderService
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         await teamAccess.RequireMembershipForUpdateAsync(userId, teamId, cancellationToken);
 
-        var reminder = await LockReminderAsync(teamId, reminderId, request.Version, cancellationToken);
-
+        await LockReminderAsync(teamId, reminderId, request.Version, cancellationToken);
+        var details = await reminderRepository.FindDetailsForDateAsync(teamId, reminderId, date, cancellationToken)
+            ?? throw new NotFoundException("Напоминание не найдено.");
+        ApplyScheduleVersion(details);
+        var reminder = details.Reminder;
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(reminder.TimeZoneId, out var zone))
             throw new ValidationException("Часовой пояс напоминания недоступен. Выберите другой часовой пояс.");
 
@@ -244,36 +247,72 @@ public sealed class ReminderService
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        var details = await FindDetailsAsync(teamId, reminderId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         var completedAt = completed ? completion?.CompletedAt : null;
         return ToOccurrenceResponse(details, date, scheduledAt, completedAt, localToday);
     }
 
-    private async Task ResetChangedCompletionsAsync(
+    private static void ApplyScheduleVersion(ReminderDetails details)
+    {
+        if (details.ScheduleVersion is not ReminderScheduleVersion version)
+            return;
+
+        var reminder = details.Reminder;
+        reminder.StartLocal = version.StartLocal;
+        reminder.TimeZoneId = version.TimeZoneId;
+        reminder.RepeatUnit = version.RepeatUnit;
+        reminder.RepeatEvery = version.RepeatEvery;
+        reminder.NextFireAt = null;
+    }
+
+    private async Task RescheduleAsync(
         Reminder reminder,
         Reminder draft,
         DateTime utcNow,
         CancellationToken cancellationToken)
     {
-        var newZone = TimeZoneInfo.FindSystemTimeZoneById(draft.TimeZoneId);
-        var fromDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcNow, newZone));
-        if (TimeZoneInfo.TryFindSystemTimeZoneById(reminder.TimeZoneId, out var oldZone))
+        TimeZoneInfo.TryFindSystemTimeZoneById(reminder.TimeZoneId, out var oldZone);
+        var today = GetLocalDate(utcNow, oldZone ?? TimeZoneInfo.FindSystemTimeZoneById(draft.TimeZoneId));
+        var boundary = await reminderRepository.GetLastScheduleBoundaryAsync(reminder.Id, cancellationToken);
+        var changesSeries = reminder.RepeatUnit.HasValue || draft.RepeatUnit.HasValue;
+        var saveVersion = changesSeries
+            && (boundary is null || today > boundary)
+            && (DateOnly.FromDateTime(reminder.StartLocal) < today
+                || (draft.RepeatUnit.HasValue && DateOnly.FromDateTime(draft.StartLocal) < today));
+        if (saveVersion)
+            boundary = today;
+
+        if (draft.RepeatUnit is null && DateOnly.FromDateTime(draft.StartLocal) < boundary)
+            throw new ValidationException("Нельзя перенести разовое напоминание на архивную дату серии.");
+
+        SetNextOccurrence(draft, utcNow, isUpdate: true, activeFrom: boundary);
+        var fromDate = boundary ?? DateOnly.FromDateTime(reminder.StartLocal);
+        await ResetChangedCompletionsAsync(reminder, draft, oldZone, fromDate, cancellationToken);
+
+        if (saveVersion)
         {
-            var oldToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcNow, oldZone));
-            if (oldToday < fromDate)
-                fromDate = oldToday;
+            reminderRepository.AddScheduleVersion(new ReminderScheduleVersion
+            {
+                ReminderId = reminder.Id,
+                ValidUntilExclusive = today,
+                StartLocal = reminder.StartLocal,
+                TimeZoneId = reminder.TimeZoneId,
+                RepeatUnit = reminder.RepeatUnit,
+                RepeatEvery = reminder.RepeatEvery
+            });
         }
+    }
 
-        var singleDates = new List<DateOnly>();
-        if (reminder.RepeatUnit is null)
-            singleDates.Add(DateOnly.FromDateTime(reminder.StartLocal));
-
-        if (draft.RepeatUnit is null)
-            singleDates.Add(DateOnly.FromDateTime(draft.StartLocal));
-
+    private async Task ResetChangedCompletionsAsync(
+        Reminder reminder,
+        Reminder draft,
+        TimeZoneInfo? oldZone,
+        DateOnly fromDate,
+        CancellationToken cancellationToken)
+    {
+        var newZone = TimeZoneInfo.FindSystemTimeZoneById(draft.TimeZoneId);
         var completions = await reminderRepository.ListCompletionsForRescheduleAsync(
-            reminder.Id, fromDate, singleDates.ToArray(), cancellationToken);
+            reminder.Id, fromDate, cancellationToken);
 
         foreach (var completion in completions)
         {
@@ -416,8 +455,18 @@ public sealed class ReminderService
         return DateOnly.FromDateTime(local) == date ? scheduledAt : null;
     }
 
-    private static void SetNextOccurrence(Reminder reminder, DateTime utcNow, bool isUpdate)
+    private static void SetNextOccurrence(
+        Reminder reminder,
+        DateTime utcNow,
+        bool isUpdate,
+        DateOnly? activeFrom = null)
     {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(reminder.TimeZoneId);
+        bool IsUpcoming(DateTime occurrence)
+        {
+            return occurrence > utcNow && (activeFrom is null || GetLocalDate(occurrence, zone) >= activeFrom);
+        }
+
         var firstFireAt = ScheduleCalculator.GetOccurrenceUtc(reminder, 0);
         if (firstFireAt is null || firstFireAt == DateTime.MinValue || firstFireAt == DateTime.MaxValue)
             throw new ValidationException("Дата начала выходит за допустимый диапазон.");
@@ -429,7 +478,7 @@ public sealed class ReminderService
                 throw new ValidationException("При таком интервале невозможно рассчитать первое повторение.");
         }
 
-        if (firstFireAt > utcNow)
+        if (IsUpcoming(firstFireAt.Value))
         {
             reminder.NextOccurrenceNumber = 0;
             reminder.NextFireAt = firstFireAt;
@@ -452,7 +501,7 @@ public sealed class ReminderService
         {
             var number = firstPossible + (lastPossible - firstPossible) / 2;
             var fireAt = ScheduleCalculator.GetOccurrenceUtc(reminder, number);
-            if (fireAt is DateTime occurrence && occurrence <= utcNow)
+            if (fireAt is DateTime occurrence && !IsUpcoming(occurrence))
                 firstPossible = number + 1;
             else
                 lastPossible = number;

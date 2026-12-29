@@ -10,6 +10,14 @@ public interface IReminderRepository
 
     Task<ReminderDetails?> FindDetailsAsync(Guid teamId, Guid reminderId, CancellationToken cancellationToken);
 
+    Task<ReminderDetails?> FindDetailsForDateAsync(
+        Guid teamId,
+        Guid reminderId,
+        DateOnly occurrenceDate,
+        CancellationToken cancellationToken);
+
+    Task<DateOnly?> GetLastScheduleBoundaryAsync(Guid reminderId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ReminderDetails>> ListDetailsByTeamIdAsync(Guid teamId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ReminderDetails>> ListCandidatesForDateAsync(
@@ -30,7 +38,6 @@ public interface IReminderRepository
     Task<IReadOnlyList<ReminderCompletion>> ListCompletionsForRescheduleAsync(
         Guid reminderId,
         DateOnly fromDate,
-        DateOnly[] additionalDates,
         CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Reminder>> ListByTeamIdAsync(Guid teamId, CancellationToken cancellationToken);
@@ -40,6 +47,8 @@ public interface IReminderRepository
     Task<IReadOnlyList<Reminder>> ListDueForUpdateAsync(DateTime utcNow, int batchSize,CancellationToken cancellationToken);
 
     void Add(Reminder reminder);
+
+    void AddScheduleVersion(ReminderScheduleVersion version);
 
     void Remove(Reminder reminder);
 

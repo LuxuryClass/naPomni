@@ -372,6 +372,42 @@ namespace Reminders.Core.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Reminders.Core.Models.ReminderScheduleVersion", b =>
+                {
+                    b.Property<Guid>("ReminderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reminder_id");
+
+                    b.Property<DateOnly>("ValidUntilExclusive")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until_exclusive");
+
+                    b.Property<int?>("RepeatEvery")
+                        .HasColumnType("integer")
+                        .HasColumnName("repeat_every");
+
+                    b.Property<int?>("RepeatUnit")
+                        .HasColumnType("integer")
+                        .HasColumnName("repeat_unit");
+
+                    b.Property<DateTime>("StartLocal")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("start_local");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("time_zone_id");
+
+                    b.HasKey("ReminderId", "ValidUntilExclusive")
+                        .HasName("pk_reminder_schedule_versions");
+
+                    b.ToTable("reminder_schedule_versions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reminder_schedule_versions_repeat_settings", "(repeat_unit IS NULL AND repeat_every IS NULL)\nOR\n(repeat_unit IS NOT NULL AND repeat_every IS NOT NULL AND repeat_every > 0)");
+                        });
+                });
+
             modelBuilder.Entity("Reminders.Core.Models.Team", b =>
                 {
                     b.Property<Guid>("Id")
@@ -608,6 +644,16 @@ namespace Reminders.Core.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_reminder_completions_reminders_reminder_id");
+                });
+
+            modelBuilder.Entity("Reminders.Core.Models.ReminderScheduleVersion", b =>
+                {
+                    b.HasOne("Reminders.Core.Models.Reminder", null)
+                        .WithMany()
+                        .HasForeignKey("ReminderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_reminder_schedule_versions_reminders_reminder_id");
                 });
 
             modelBuilder.Entity("Reminders.Core.Models.TeamMember", b =>

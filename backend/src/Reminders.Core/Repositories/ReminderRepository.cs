@@ -41,6 +41,23 @@ public sealed class ReminderRepository : IReminderRepository
         return QueryDetails(reminders).SingleOrDefaultAsync(cancellationToken);
     }
 
+    public Task<ReminderDetails?> FindDetailsForDateAsync(
+        Guid teamId,
+        Guid reminderId,
+        DateOnly occurrenceDate,
+        CancellationToken cancellationToken)
+    {
+        var reminders = dbContext.Reminders.Where(reminder => reminder.TeamId == teamId && reminder.Id == reminderId);
+        return QueryDetails(reminders, occurrenceDate).SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<DateOnly?> GetLastScheduleBoundaryAsync(Guid reminderId, CancellationToken cancellationToken)
+    {
+        return dbContext.ReminderScheduleVersions
+            .Where(version => version.ReminderId == reminderId)
+            .MaxAsync(version => (DateOnly?)version.ValidUntilExclusive, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<ReminderDetails>> ListDetailsByTeamIdAsync(
         Guid teamId,
         CancellationToken cancellationToken)
@@ -61,8 +78,11 @@ public sealed class ReminderRepository : IReminderRepository
             .Where(reminder => dbContext.TeamMembers.Any(member => member.TeamId == reminder.TeamId
                 && member.UserId == userId
                 && member.User.DeactivatedAt == null))
-            .Where(reminder => reminder.StartLocal <= end
-                && (reminder.StartLocal >= start || reminder.RepeatUnit != null));
+            .Where(reminder => (reminder.StartLocal <= end
+                    && (reminder.StartLocal >= start || reminder.RepeatUnit != null))
+                || dbContext.ReminderScheduleVersions.Any(version => version.ReminderId == reminder.Id
+                    && occurrenceDate < version.ValidUntilExclusive
+                    && version.StartLocal <= end));
 
         return await QueryDetails(reminders, occurrenceDate).ToListAsync(cancellationToken);
     }
@@ -109,13 +129,12 @@ public sealed class ReminderRepository : IReminderRepository
     public async Task<IReadOnlyList<ReminderCompletion>> ListCompletionsForRescheduleAsync(
         Guid reminderId,
         DateOnly fromDate,
-        DateOnly[] additionalDates,
         CancellationToken cancellationToken)
     {
         return await dbContext.ReminderCompletions
             .AsTracking()
             .Where(completion => completion.ReminderId == reminderId
-                && (completion.OccurrenceDate >= fromDate || additionalDates.Contains(completion.OccurrenceDate)))
+                && completion.OccurrenceDate >= fromDate)
             .ToListAsync(cancellationToken);
     }
 
@@ -166,6 +185,11 @@ public sealed class ReminderRepository : IReminderRepository
         dbContext.Reminders.Add(reminder);
     }
 
+    public void AddScheduleVersion(ReminderScheduleVersion version)
+    {
+        dbContext.ReminderScheduleVersions.Add(version);
+    }
+
     public void Remove(Reminder reminder)
     {
         dbContext.Reminders.Remove(reminder);
@@ -196,6 +220,11 @@ public sealed class ReminderRepository : IReminderRepository
                select new ReminderDetails
                {
                    Reminder = reminder,
+                   ScheduleVersion = dbContext.ReminderScheduleVersions
+                       .Where(version => version.ReminderId == reminder.Id
+                           && occurrenceDate < version.ValidUntilExclusive)
+                       .OrderBy(version => version.ValidUntilExclusive)
+                       .FirstOrDefault(),
                    AuthorEmail = author.Email,
                    AuthorFirstName = author.FirstName,
                    AuthorLastName = author.LastName,
