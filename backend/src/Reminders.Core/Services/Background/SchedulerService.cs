@@ -94,6 +94,9 @@ public sealed class SchedulerService : ISchedulerService
 
         foreach (var target in targets)
         {
+            if (target.CreatedAt > scheduledAt)
+                continue;
+
             deliveries.Add(new Delivery
             {
                 Id = Guid.NewGuid(),

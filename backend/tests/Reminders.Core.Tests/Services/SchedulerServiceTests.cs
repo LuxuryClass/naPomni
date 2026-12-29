@@ -195,6 +195,33 @@ public class SchedulerServiceTests
         Assert.Equal(scheduledAt.AddDays(1), pending.NextFireAt);
     }
 
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task SchedulesOnlyForTargetsConnectedByScheduledTime(int offsetSeconds, bool shouldDeliver)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var scheduledAt = UtcNow.AddHours(-2);
+        var reminder = CreateReminder("Ежедневное", scheduledAt, RepeatUnit.Day);
+        var target = CreateTarget(reminder.TeamId);
+        target.CreatedAt = scheduledAt.AddSeconds(offsetSeconds);
+        reminderRepository.ListDueForUpdateAsync(UtcNow, BatchSize, token).Returns(new[] { reminder });
+        channelRepository.ListTargetsAsync(reminder.TeamId, token).Returns(new[] { target });
+
+        await scheduler.ScheduleDueAsync(token);
+
+        if (shouldDeliver)
+            deliveryRepository.Received(1).AddRange(Arg.Is<IEnumerable<Delivery>>(items =>
+                items.Count() == 1 && items.Single().TargetId == target.Id));
+        else
+            deliveryRepository.DidNotReceive().AddRange(Arg.Any<IEnumerable<Delivery>>());
+
+        Assert.Equal(1, reminder.NextOccurrenceNumber);
+        Assert.Equal(scheduledAt.AddDays(1), reminder.NextFireAt);
+        await transaction.Received(1).CommitAsync(token);
+    }
+
     private static Reminder CreateReminder(string title, DateTime scheduledAt, RepeatUnit? repeatUnit = null)
     {
         return new Reminder

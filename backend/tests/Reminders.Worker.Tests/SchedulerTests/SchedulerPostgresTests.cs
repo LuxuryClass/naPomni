@@ -176,7 +176,32 @@ public class SchedulerPostgresTests : IClassFixture<PostgresFixture>
         Assert.Equal(ScheduledAt.AddDays(1), (await verification.Reminders.SingleAsync(token)).NextFireAt);
     }
 
-    private async Task<(Guid ReminderId, Guid TargetId)> SeedDueReminderAsync(CancellationToken cancellationToken)
+    [Fact]
+    public async Task LateConnectionSkipsMissedOccurrenceButReceivesTheNextOne()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (reminderId, targetId) = await SeedDueReminderAsync(token, ScheduledAt.AddHours(1));
+
+        await using (var first = fixture.CreateDbContext())
+            await CreateScheduler(first, now: ScheduledAt.AddHours(2)).ScheduleDueAsync(token);
+
+        await using var next = fixture.CreateDbContext();
+        Assert.Empty(await next.Deliveries.ToListAsync(token));
+        var updated = await next.Reminders.AsNoTracking().SingleAsync(token);
+        Assert.Equal(1, updated.NextOccurrenceNumber);
+        Assert.Equal(ScheduledAt.AddDays(1), updated.NextFireAt);
+
+        await CreateScheduler(next, now: ScheduledAt.AddDays(1)).ScheduleDueAsync(token);
+
+        await using var verification = fixture.CreateDbContext();
+        var delivery = await verification.Deliveries.SingleAsync(token);
+        Assert.Equal(reminderId, delivery.ReminderId);
+        Assert.Equal(targetId, delivery.TargetId);
+        Assert.Equal(ScheduledAt.AddDays(1), delivery.ScheduledAt);
+    }
+
+    private async Task<(Guid ReminderId, Guid TargetId)> SeedDueReminderAsync(
+        CancellationToken cancellationToken, DateTime? targetCreatedAt = null)
     {
         await using var dbContext = fixture.CreateDbContext();
 
@@ -217,7 +242,7 @@ public class SchedulerPostgresTests : IClassFixture<PostgresFixture>
             Type = ChannelType.Telegram,
             Address = "-101",
             Title = "Чат команды",
-            CreatedAt = author.CreatedAt
+            CreatedAt = targetCreatedAt ?? author.CreatedAt
         };
 
         dbContext.AddRange(author, team, reminder, target);
