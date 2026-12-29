@@ -49,6 +49,12 @@ public class TeamMemberResponse
     public MemberRole Role { get; set; }
 }
 
+public class TeamInviteTokenRequest
+{
+    [Required(ErrorMessage = "Укажите токен приглашения.")]
+    public string Token { get; set; } = null!;
+}
+
 public class TeamInvitePreviewResponse
 {
     public Guid TeamId { get; set; }
