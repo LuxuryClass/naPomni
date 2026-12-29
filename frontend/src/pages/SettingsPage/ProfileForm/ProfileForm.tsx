@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useRevalidator } from 'react-router-dom';
 import { Button, Input } from '@skbkontur/react-ui';
 import { IconCopyRegular24 } from '@skbkontur/icons/IconCopyRegular24';
-import { updateProfile, useDemoAuth } from '../../../api/auth';
+import { updateProfile } from '../../../api/auth';
+import { errorMessage } from '../../../api/client';
 import { useAppLayout } from '../../../components/layout/AppLayout';
 import { UserAvatar } from '../../../components/layout/UserAvatar';
 import type { UserProfile } from '../../../types';
@@ -21,10 +22,10 @@ interface Props {
   draft: Draft;
   onChange: (draft: Draft) => void;
   dirty: boolean;
-  onCancel: () => void;
+  onReset: () => void;
 }
 
-export function ProfileForm({ draft, onChange, dirty, onCancel }: Props) {
+export function ProfileForm({ draft, onChange, dirty, onReset }: Props) {
   const { user, show } = useAppLayout();
   const { revalidate } = useRevalidator();
   const [saving, setSaving] = useState(false);
@@ -40,13 +41,13 @@ export function ProfileForm({ draft, onChange, dirty, onCancel }: Props) {
 
     setSaving(true);
     try {
-      updateProfile(name, lastName);
+      await updateProfile(name, lastName);
       await revalidate();
-      onChange({ name, lastName });
+      onReset();
       setValidate(false);
       show('Профиль сохранён');
-    } catch {
-      show('Не удалось сохранить изменения. Попробуйте ещё раз.');
+    } catch (reason) {
+      show(errorMessage(reason, 'Не удалось сохранить изменения. Попробуйте ещё раз.'));
     } finally {
       setSaving(false);
     }
@@ -79,7 +80,7 @@ export function ProfileForm({ draft, onChange, dirty, onCancel }: Props) {
               <label htmlFor={field}>{label}</label>
               <Input id={field} autoComplete={field === 'name' ? 'given-name' : 'family-name'}
                 size="large" width="100%" value={draft[field]} required={field === 'name'} maxLength={100}
-                disabled={saving || !useDemoAuth} error={!!error}
+                disabled={saving} error={!!error}
                 onValueChange={value => onChange({ ...draft, [field]: value })} placeholder={label} />
               {error && <span className={shared.error} role="alert">{error}</span>}
             </div>
@@ -99,7 +100,7 @@ export function ProfileForm({ draft, onChange, dirty, onCancel }: Props) {
         <div className={s.actions}>
           <Button size="large" type="button" disabled={saving} onClick={() => {
             setValidate(false);
-            onCancel();
+            onReset();
           }}>Отменить</Button>
           <Button size="large" type="submit" className="kontur-accent" use="accent" loading={saving}>Сохранить</Button>
         </div>

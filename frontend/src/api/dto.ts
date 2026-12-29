@@ -20,6 +20,12 @@ export interface ChannelBindingStatusDto extends ChannelBindingBase {
   errorMessage: string | null;
 }
 
+export interface DeactivationPreviewDto {
+  canDeactivate: boolean;
+  blockedTeams: { teamId: string; teamName: string }[];
+  administratorTransfers: { teamId: string; teamName: string; newAdministrator: UserDto }[];
+}
+
 export interface UserDto {
   id: string;
   email: string;

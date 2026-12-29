@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useDemoAuth } from '../../api/auth';
 import { ThemeContext, ThemeFactory } from '@skbkontur/react-ui';
 import { IconPeople1Regular32 } from '@skbkontur/icons/IconPeople1Regular32';
 import { IconToolPencilRegular32 } from '@skbkontur/icons/IconToolPencilRegular32';
@@ -32,9 +31,10 @@ const settingsTheme = ThemeFactory.create({
 export function SettingsPage() {
   const { user } = useAppLayout();
   const [section, setSection] = useState(sections[0]);
-  const [draft, setDraft] = useState({ name: user.name, lastName: user.lastName });
+  const [edited, setDraft] = useState<Pick<typeof user, 'name' | 'lastName'> | null>(null);
+  const draft = edited ?? { name: user.name, lastName: user.lastName };
   const dirty = draft.name !== user.name || draft.lastName !== user.lastName;
-  const reset = () => setDraft({ name: user.name, lastName: user.lastName });
+  const reset = () => setDraft(null);
   const { confirmExit, requestAction, stay, leave } = useUnsavedChanges(dirty, reset);
 
   function leaveProfile(action: () => void) {
@@ -60,8 +60,8 @@ export function SettingsPage() {
         <h2>{section.title}</h2>
         {section === sections[0] && (
           <ThemeContext.Provider value={settingsTheme}>
-            <ProfileForm draft={draft} onChange={setDraft} dirty={dirty} onCancel={reset} />
-            {useDemoAuth && <PasswordSection />}
+            <ProfileForm draft={draft} onChange={setDraft} dirty={dirty} onReset={reset} />
+            <PasswordSection />
             <AccountSection requestAction={leaveProfile} />
           </ThemeContext.Provider>
         )}

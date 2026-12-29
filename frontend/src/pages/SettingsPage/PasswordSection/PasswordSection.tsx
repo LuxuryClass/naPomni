@@ -3,6 +3,7 @@ import { Button, Input, Modal } from '@skbkontur/react-ui';
 import { IconEyeOpenRegular24 } from '@skbkontur/icons/IconEyeOpenRegular24';
 import { IconEyeOffRegular24 } from '@skbkontur/icons/IconEyeOffRegular24';
 import { changePassword, getPasswordError } from '../../../api/auth';
+import { errorMessage } from '../../../api/client';
 import { useAppLayout } from '../../../components/layout/AppLayout';
 import shared from '../SettingsPage.module.css';
 import s from './PasswordSection.module.css';
@@ -60,8 +61,8 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
       }
       onClose();
       show('Пароль изменен');
-    } catch {
-      setError('Не удалось изменить пароль. Попробуйте ещё раз.');
+    } catch (reason) {
+      setError(errorMessage(reason, 'Не удалось изменить пароль. Попробуйте ещё раз.'));
     } finally {
       setSaving(false);
     }

@@ -6,6 +6,57 @@ const auth = await loadApi('authRequests');
 const credentials = { email: 'user@example.org', password: ' test-password ' };
 const user = { id: '1', email: credentials.email, firstName: null, lastName: null };
 
+test('профиль отправляет отдельные поля и позволяет очистить фамилию', async t => {
+  const body = { firstName: 'Нина', lastName: null };
+  expectRequests(t, [['PUT', 'users/me', body, { ...user, ...body }]]);
+  const profile = await auth.updateProfile(' Нина ', '  ');
+  assert.equal(profile.name, 'Нина');
+  assert.equal(profile.lastName, '');
+});
+
+test('смена пароля отличает неверный текущий пароль от конфликта', async t => {
+  const body = { currentPassword: credentials.password, newPassword: 'new-password' };
+  expectRequests(t, [
+    ['PUT', 'users/me/password', body, { code: 'invalid_current_password' }, 400],
+    ['PUT', 'users/me/password', body, {}, 409],
+    ['PUT', 'users/me/password', body, undefined, 204],
+  ]);
+  const change = () => auth.changePassword(body.currentPassword, body.newPassword);
+  assert.equal(await change(), false);
+  await assert.rejects(change(), { status: 409 });
+  assert.equal(await change(), true);
+});
+
+const previewPath = 'users/me/deactivation-preview';
+const team = { teamId: 't1', teamName: 'Команда' };
+const preview = {
+  canDeactivate: true, blockedTeams: [],
+  administratorTransfers: [{ ...team, newAdministrator: { ...user, id: '2', email: 'next@example.org' } }],
+};
+
+test('при изменении состава требуется повторное подтверждение, блокировка запрещает отправку', async t => {
+  expectRequests(t, [
+    ['GET', previewPath, undefined, preview],
+    ['GET', 'users/me', undefined, user],
+    ['POST', 'users/me/deactivate', { administratorTransfers: { t1: '2' } }, { code: 'deactivation_blocked' }, 409],
+    ['GET', previewPath, undefined, { canDeactivate: false, blockedTeams: [team], administratorTransfers: [] }],
+  ]);
+  const plan = await auth.previewDeactivation(user.id);
+  assert.equal(plan.transfers[0].successor.email, 'next@example.org');
+  const blocked = await auth.deactivateAccount(plan);
+  assert.deepEqual(blocked.blocked, [{ id: 't1', name: 'Команда' }]);
+  assert.equal(await auth.deactivateAccount(blocked), blocked);
+});
+
+test('смена аккаунта после предпросмотра отменяет деактивацию', async t => {
+  expectRequests(t, [
+    ['GET', previewPath, undefined, preview],
+    ['GET', 'users/me', undefined, { ...user, id: '3' }],
+  ]);
+  const plan = await auth.previewDeactivation(user.id);
+  await assert.rejects(auth.deactivateAccount(plan), { status: 401 });
+});
+
 test('ошибка поля регистрации и неполный профиль не открывают сессию', async t => {
   expectRequests(t, [
     ['POST', 'auth/register', credentials, { message: 'Проверьте данные', errors: { email: ['Некорректная почта'] } }, 400],

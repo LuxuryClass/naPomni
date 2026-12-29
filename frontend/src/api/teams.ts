@@ -1,7 +1,7 @@
 import { isAdmin, teamActionGuard, teamPermissions, type TeamPermission } from '../utils/teamPermissions';
 import { teamInitials } from '../utils/teamInitials';
 import { DEMO_ADMIN, DEMO_ADMIN_TEAM_IDS, DEMO_TEAMS } from '../mocks';
-import type { Team, TeamAction, TeamDraft, TeamMember, UserProfile } from '../types';
+import type { DeactivationPlan, Team, TeamAction, TeamDraft, TeamMember, UserProfile } from '../types';
 
 const storageKey = (userId: string) => 'napomni.demo.teams.' + userId;
 type StoredTeam = Team & { members?: TeamMember[]; hidden?: boolean };
@@ -148,8 +148,6 @@ export function getDeactivationPlan(user: UserProfile) {
   }
   return { userId: user.id, blocked, transfers };
 }
-
-export type DeactivationPlan = ReturnType<typeof getDeactivationPlan>;
 
 export function leaveSharedTeams(user: UserProfile, plan: DeactivationPlan) {
   const shared = readShared();

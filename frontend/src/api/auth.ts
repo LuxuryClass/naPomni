@@ -1,7 +1,7 @@
-import type { UserProfile } from '../types';
+import type { DeactivationPlan, UserProfile } from '../types';
 import * as server from './authRequests';
 import { DEMO_ADMIN } from '../mocks';
-import { getDeactivationPlan, leaveSharedTeams, type DeactivationPlan } from './teams';
+import { getDeactivationPlan, leaveSharedTeams } from './teams';
 
 const sessionKey = 'napomni.demo.session';
 const accountKey = (email: string) => 'napomni.demo.account.' + email;
@@ -61,11 +61,13 @@ function toProfile(email: string, account: DemoAccount): UserProfile {
   };
 }
 
-export function updateProfile(name: string, lastName: string) {
+export async function updateProfile(name: string, lastName: string) {
+  if (!useDemoAuth) return server.updateProfile(name, lastName);
   const session = currentAccount();
   if (!session || !name.trim()) throw new Error('Не удалось сохранить профиль.');
   const updated = { ...session.account, name: name.trim(), lastName: lastName.trim() };
   localStorage.setItem(accountKey(session.email), JSON.stringify(updated));
+  return toProfile(session.email, updated);
 }
 
 export function getPasswordError(password: string) {
@@ -107,7 +109,16 @@ export async function logout() {
   sessionStorage.removeItem(sessionKey);
 }
 
-export function deactivateAccount(plan: DeactivationPlan): DeactivationPlan | null {
+export async function previewDeactivation(user: UserProfile): Promise<DeactivationPlan> {
+  return useDemoAuth ? getDeactivationPlan(user) : server.previewDeactivation(user.id);
+}
+
+export async function deactivateAccount(plan: DeactivationPlan): Promise<DeactivationPlan | null> {
+  if (!useDemoAuth) {
+    const updated = await server.deactivateAccount(plan);
+    if (!updated) serverUser = null;
+    return updated;
+  }
   const session = currentAccount();
   if (!session || session.account.id !== plan.userId) throw new Error('Войдите в аккаунт.');
   const user = toProfile(session.email, session.account);
@@ -130,6 +141,7 @@ export function deactivateAccount(plan: DeactivationPlan): DeactivationPlan | nu
 }
 
 export async function changePassword(current: string, next: string): Promise<boolean> {
+  if (!useDemoAuth) return server.changePassword(current, next);
   const session = currentAccount();
   if (!session) throw new Error('Войдите в аккаунт.');
   const error = getPasswordError(next);
