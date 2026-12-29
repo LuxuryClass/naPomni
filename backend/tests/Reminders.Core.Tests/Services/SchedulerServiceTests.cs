@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Reminders.Core.Database;
@@ -16,11 +17,17 @@ public class SchedulerServiceTests
     private readonly IReminderRepository reminderRepository = Substitute.For<IReminderRepository>();
     private readonly IChannelRepository channelRepository = Substitute.For<IChannelRepository>();
     private readonly IDeliveryRepository deliveryRepository = Substitute.For<IDeliveryRepository>();
-    private readonly IUnitOfWork unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly ITransactionalUnitOfWork unitOfWork = Substitute.For<ITransactionalUnitOfWork>();
+    private readonly IDbContextTransaction transaction = Substitute.For<IDbContextTransaction>();
     private readonly SchedulerService scheduler;
 
     public SchedulerServiceTests()
     {
+        unitOfWork.BeginTransactionAsync(Arg.Any<CancellationToken>()).Returns(transaction);
+        reminderRepository.ListCompletionsAsync(
+            Arg.Any<IReadOnlyCollection<(Guid, DateOnly)>>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<ReminderCompletion>());
+
         var timeProvider = new FakeTimeProvider(new DateTimeOffset(UtcNow));
         scheduler = new SchedulerService(
             reminderRepository,
@@ -45,7 +52,7 @@ public class SchedulerServiceTests
         var secondTarget = CreateTarget(dailyReminder.TeamId);
         var thirdTarget = CreateTarget(oneTimeReminder.TeamId);
 
-        reminderRepository.ListDueAsync(UtcNow, BatchSize, cancellationToken)
+        reminderRepository.ListDueForUpdateAsync(UtcNow, BatchSize, cancellationToken)
             .Returns(new[] { dailyReminder, oneTimeReminder });
         channelRepository.ListTargetsAsync(dailyReminder.TeamId, cancellationToken)
             .Returns(new[] { firstTarget, secondTarget });
@@ -76,7 +83,7 @@ public class SchedulerServiceTests
 
         deliveryRepository.Received(1).AddRange(Arg.Any<IEnumerable<Delivery>>());
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await unitOfWork.Received().SaveChangesAsync(cancellationToken);
+        await transaction.Received(1).CommitAsync(cancellationToken);
 
         AssertDelivery(stagedDeliveries, firstTarget, dailyReminder, dailyScheduledAt);
         AssertDelivery(stagedDeliveries, secondTarget, dailyReminder, dailyScheduledAt);
@@ -90,7 +97,7 @@ public class SchedulerServiceTests
         var scheduledAt = UtcNow.AddMinutes(-5);
         var reminder = CreateReminder("Ежедневное напоминание", scheduledAt, RepeatUnit.Day);
 
-        reminderRepository.ListDueAsync(UtcNow, BatchSize, cancellationToken)
+        reminderRepository.ListDueForUpdateAsync(UtcNow, BatchSize, cancellationToken)
             .Returns(new[] { reminder });
         channelRepository.ListTargetsAsync(reminder.TeamId, cancellationToken)
             .Returns(Array.Empty<ChannelTarget>());
@@ -108,15 +115,84 @@ public class SchedulerServiceTests
     public async Task SkipsSavingWhenNoRemindersAreDue()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        reminderRepository.ListDueAsync(UtcNow, BatchSize, cancellationToken)
+        reminderRepository.ListDueForUpdateAsync(UtcNow, BatchSize, cancellationToken)
             .Returns(Array.Empty<Reminder>());
 
         await scheduler.ScheduleDueAsync(cancellationToken);
 
-        await reminderRepository.Received(1).ListDueAsync(UtcNow, BatchSize, cancellationToken);
+        await reminderRepository.Received(1).ListDueForUpdateAsync(UtcNow, BatchSize, cancellationToken);
         await channelRepository.DidNotReceive().ListTargetsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         deliveryRepository.DidNotReceive().AddRange(Arg.Any<IEnumerable<Delivery>>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SkipsCompletedLocalDateEvenWhenReopenedAfterDeadline(bool reopened)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var scheduledAt = UtcNow.Date.AddDays(-2).AddHours(21);
+        var reminder = CreateReminder("Разовое", scheduledAt);
+        reminder.TimeZoneId = "Asia/Yekaterinburg";
+        reminder.StartLocal = new DateTime(2025, 1, 14, 2, 0, 0);
+        var localDate = new DateOnly(2025, 1, 14);
+
+        reminderRepository.ListDueForUpdateAsync(UtcNow, BatchSize, token).Returns(new[] { reminder });
+        reminderRepository.ListCompletionsAsync(
+            Arg.Is<IReadOnlyCollection<(Guid, DateOnly)>>(keys =>
+                keys.Count == 1 && keys.Contains(ValueTuple.Create(reminder.Id, localDate))), token)
+            .Returns(new[]
+            {
+                new ReminderCompletion
+                {
+                    ReminderId = reminder.Id,
+                    OccurrenceDate = localDate,
+                    CompletedAt = scheduledAt.AddMinutes(-10),
+                    ReopenedAt = reopened ? scheduledAt.AddMinutes(1) : null
+                }
+            });
+
+        await scheduler.ScheduleDueAsync(token);
+
+        await channelRepository.DidNotReceive().ListTargetsAsync(Arg.Any<Guid>(), token);
+        deliveryRepository.DidNotReceive().AddRange(Arg.Any<IEnumerable<Delivery>>());
+        Assert.Null(reminder.NextFireAt);
+        Assert.Equal(1, reminder.NextOccurrenceNumber);
+        await unitOfWork.Received(1).SaveChangesAsync(token);
+        await transaction.Received(1).CommitAsync(token);
+    }
+
+    [Fact]
+    public async Task OnlySchedulesPendingReminderInMixedBatch()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var scheduledAt = UtcNow.AddMinutes(-5);
+        var completed = CreateReminder("Выполнено", scheduledAt, RepeatUnit.Day);
+        var pending = CreateReminder("В ожидании", scheduledAt, RepeatUnit.Day);
+        var date = DateOnly.FromDateTime(scheduledAt);
+        var target = CreateTarget(pending.TeamId);
+
+        reminderRepository.ListDueForUpdateAsync(UtcNow, BatchSize, token)
+            .Returns(new[] { completed, pending });
+        reminderRepository.ListCompletionsAsync(Arg.Any<IReadOnlyCollection<(Guid, DateOnly)>>(), token)
+            .Returns(new[]
+            {
+                new ReminderCompletion { ReminderId = completed.Id, OccurrenceDate = date, CompletedAt = UtcNow }
+            });
+        channelRepository.ListTargetsAsync(pending.TeamId, token).Returns(new[] { target });
+
+        await scheduler.ScheduleDueAsync(token);
+
+        await reminderRepository.Received(1).ListCompletionsAsync(
+            Arg.Is<IReadOnlyCollection<(Guid, DateOnly)>>(keys => keys.Count == 2
+                && keys.Contains(ValueTuple.Create(completed.Id, date))
+                && keys.Contains(ValueTuple.Create(pending.Id, date))), token);
+        await channelRepository.DidNotReceive().ListTargetsAsync(completed.TeamId, token);
+        deliveryRepository.Received(1).AddRange(Arg.Is<IEnumerable<Delivery>>(items =>
+            items.Count() == 1 && items.Single().ReminderId == pending.Id));
+        Assert.Equal(scheduledAt.AddDays(1), completed.NextFireAt);
+        Assert.Equal(scheduledAt.AddDays(1), pending.NextFireAt);
     }
 
     private static Reminder CreateReminder(string title, DateTime scheduledAt, RepeatUnit? repeatUnit = null)

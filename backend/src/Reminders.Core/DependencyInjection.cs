@@ -167,7 +167,7 @@ public static class DependencyInjection
                 provider.GetRequiredService<IReminderRepository>(),
                 provider.GetRequiredService<IChannelRepository>(),
                 provider.GetRequiredService<IDeliveryRepository>(),
-                provider.GetRequiredService<IUnitOfWork>(),
+                provider.GetRequiredService<ITransactionalUnitOfWork>(),
                 provider.GetRequiredService<TimeProvider>(),
                 options.BatchSize
             );

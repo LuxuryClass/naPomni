@@ -10,7 +10,7 @@ public sealed class SchedulerService : ISchedulerService
     private readonly IReminderRepository reminderRepository;
     private readonly IChannelRepository channelRepository;
     private readonly IDeliveryRepository deliveryRepository;
-    private readonly IUnitOfWork unitOfWork;
+    private readonly ITransactionalUnitOfWork unitOfWork;
 
     private readonly TimeProvider timeProvider;
     private readonly int batchSize;
@@ -19,7 +19,7 @@ public sealed class SchedulerService : ISchedulerService
         IReminderRepository reminderRepository,
         IChannelRepository channelRepository,
         IDeliveryRepository deliveryRepository,
-        IUnitOfWork unitOfWork,
+        ITransactionalUnitOfWork unitOfWork,
         TimeProvider timeProvider,
         int batchSize)
     {
@@ -42,49 +42,84 @@ public sealed class SchedulerService : ISchedulerService
     public async Task ScheduleDueAsync(CancellationToken cancellationToken)
     {
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
-        var reminders = await reminderRepository
-            .ListDueAsync(utcNow, batchSize, cancellationToken);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        var reminders = await reminderRepository.ListDueForUpdateAsync(
+            utcNow, batchSize, cancellationToken);
 
         if (reminders.Count == 0)
             return;
 
+        var occurrences = reminders.Select(GetCurrentOccurrence).ToArray();
+        var keys = occurrences
+            .Select(item => (item.Reminder.Id, item.OccurrenceDate))
+            .ToArray();
+
+        var completions = await reminderRepository.ListCompletionsAsync(keys, cancellationToken);
+        var skippedOccurrences = completions
+            .Select(item => (item.ReminderId, item.OccurrenceDate))
+            .ToHashSet();
+
         var deliveries = new List<Delivery>();
 
-        foreach (var reminder in reminders)
+        foreach (var (reminder, scheduledAt, occurrenceDate) in occurrences)
         {
-            var scheduledAt = reminder.NextFireAt
-                ?? throw new InvalidOperationException(
-                    $"У наступившего напоминания {reminder.Id} отсутствует NextFireAt."
-                );
+            cancellationToken.ThrowIfCancellationRequested();
 
-            var nextOccurrenceNumber = checked(reminder.NextOccurrenceNumber + 1);
-            var nextFireAt = ScheduleCalculator.GetOccurrenceUtc(reminder, nextOccurrenceNumber);
-            var targets = await channelRepository.ListTargetsAsync(reminder.TeamId, cancellationToken);
-
-            foreach (var target in targets)
+            if (!skippedOccurrences.Contains((reminder.Id, occurrenceDate)))
             {
-                deliveries.Add(new Delivery
-                {
-                    Id = Guid.NewGuid(),
-                    TeamId = reminder.TeamId,
-                    TargetId = target.Id,
-                    ReminderId = reminder.Id,
-                    Title = reminder.Title,
-                    ScheduledAt = scheduledAt,
-                    Status = DeliveryStatus.Pending,
-                    Attempts = 0,
-                    NextAttemptAt = utcNow,
-                    CreatedAt = utcNow,
-                });
+                await AddDeliveriesAsync(reminder, scheduledAt, utcNow, deliveries, cancellationToken);
             }
 
-            reminder.NextOccurrenceNumber = nextOccurrenceNumber;
-            reminder.NextFireAt = nextFireAt;
+            var nextNumber = checked(reminder.NextOccurrenceNumber + 1);
+            reminder.NextFireAt = ScheduleCalculator.GetOccurrenceUtc(reminder, nextNumber);
+            reminder.NextOccurrenceNumber = nextNumber;
         }
 
         if (deliveries.Count > 0)
             deliveryRepository.AddRange(deliveries);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task AddDeliveriesAsync(
+        Reminder reminder,
+        DateTime scheduledAt,
+        DateTime utcNow,
+        List<Delivery> deliveries,
+        CancellationToken cancellationToken)
+    {
+        var targets = await channelRepository.ListTargetsAsync(reminder.TeamId, cancellationToken);
+
+        foreach (var target in targets)
+        {
+            deliveries.Add(new Delivery
+            {
+                Id = Guid.NewGuid(),
+                TeamId = reminder.TeamId,
+                TargetId = target.Id,
+                ReminderId = reminder.Id,
+                Title = reminder.Title,
+                ScheduledAt = scheduledAt,
+                Status = DeliveryStatus.Pending,
+                Attempts = 0,
+                NextAttemptAt = utcNow,
+                CreatedAt = utcNow
+            });
+        }
+    }
+
+    private static (Reminder Reminder, DateTime ScheduledAt, DateOnly OccurrenceDate) GetCurrentOccurrence(Reminder reminder)
+    {
+        var scheduledAt = reminder.NextFireAt
+            ?? throw new InvalidOperationException(
+                $"У наступившего напоминания {reminder.Id} отсутствует NextFireAt."
+            );
+
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(reminder.TimeZoneId);
+        var localTime = TimeZoneInfo.ConvertTimeFromUtc(scheduledAt, timeZone);
+
+        return (reminder, scheduledAt, DateOnly.FromDateTime(localTime));
     }
 }
