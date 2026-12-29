@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Reminder } from '../../../types';
+import { getGroup } from '../../../utils/date';
+import type { ReminderOccurrence } from '../../../types';
 import { getReminderStatus } from '../../../utils/reminderStatus';
 import s from './ReminderStatus.module.css';
 
@@ -10,7 +11,7 @@ const LABELS = {
 };
 
 interface Props {
-  reminder: Reminder;
+  reminder: ReminderOccurrence;
   size?: 'small' | 'large';
   onComplete: (id: string) => Promise<void>;
 }
@@ -19,10 +20,11 @@ export function ReminderStatus({ reminder, size = 'small', onComplete }: Props) 
   const [saving, setSaving] = useState(false);
   const status = getReminderStatus(reminder);
 
+  const locked = status === 'completed' && getGroup(reminder) === 'archive';
   const label = LABELS[status];
 
   const handleClick = async () => {
-    if (saving) return;
+    if (saving || locked) return;
 
     setSaving(true);
     try {
@@ -37,8 +39,9 @@ export function ReminderStatus({ reminder, size = 'small', onComplete }: Props) 
       <button
         type="button"
         className={`${s.status} ${s[status]} ${s[size]}`}
-        aria-label={`${label}. ${status === 'completed' ? 'Отменить выполнение' : 'Отметить выполненным'}`}
-        aria-disabled={saving}
+        disabled={locked}
+        aria-label={locked ? label : `${label}. ${status === 'completed' ? 'Отменить выполнение' : 'Отметить выполненным'}`}
+        aria-disabled={saving || locked}
         aria-pressed={status === 'completed'}
         aria-busy={saving}
         onClick={handleClick}

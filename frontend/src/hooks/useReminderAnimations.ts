@@ -49,10 +49,10 @@ export function useReminderAnimations(editorOpen: boolean) {
   const columnsRef = useRef<HTMLDivElement>(null);
   const pending = useRef<{ id: string; action: SaveAction } | null>(null);
 
-  function findCards(id: string) {
+  function findCards(id: string, series = false) {
     const root = columnsRef.current;
     if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return [];
-    return Array.from(root.querySelectorAll<HTMLElement>(`[data-reminder-id="${CSS.escape(id)}"]`));
+    return Array.from(root.querySelectorAll<HTMLElement>(`[${series ? 'data-series-id' : 'data-reminder-id'}="${CSS.escape(id)}"]`));
   }
 
   function animateSave(id: string, action: SaveAction) {
@@ -70,7 +70,7 @@ export function useReminderAnimations(editorOpen: boolean) {
   }, [editorOpen]);
 
   async function animateRemoval(id: string) {
-    await Promise.allSettled(findCards(id).map(collapseCard));
+    await Promise.allSettled(findCards(id, true).map(collapseCard));
   }
 
   return { columnsRef, animateSave, animateRemoval };

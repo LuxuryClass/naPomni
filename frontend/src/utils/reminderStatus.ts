@@ -1,6 +1,7 @@
-import type { Reminder } from '../types';
+import type { ReminderOccurrence } from '../types';
 
-export function getReminderStatus(reminder: Reminder, now = Date.now()) {
-  if (reminder.completed) return 'completed';
-  return Date.parse(reminder.date) < now ? 'overdue' : 'pending';
+const statusClass = { Pending: 'pending', Completed: 'completed', Overdue: 'overdue' } as const;
+
+export function getReminderStatus(reminder: ReminderOccurrence) {
+  return statusClass[reminder.status];
 }

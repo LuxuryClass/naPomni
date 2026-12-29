@@ -1,4 +1,4 @@
-import type { DeliveryStatus, MemberRole, RepeatUnit, TeamIconName } from '../types';
+import type { LastDelivery, ReminderOccurrence, MemberRole, RepeatUnit, TeamIconName } from '../types';
 
 export interface UserDto {
   id: string;
@@ -37,19 +37,12 @@ export interface ReminderDto {
   nextFireAt: string | null;
   createdAt: string;
   version: number;
-  lastDelivery: {
-    deliveryId: string;
-    channelTargetId: string;
-    status: DeliveryStatus;
-    scheduledAt: string;
-    deliveredAt: string | null;
-    lastError: string | null;
-  } | null;
+  lastDelivery: LastDelivery | null;
 }
 
 export interface ReminderOccurrenceDto extends ReminderDto {
   occurrenceDate: string;
   scheduledAt: string;
-  status: 'Pending' | 'Completed' | 'Overdue';
+  status: ReminderOccurrence['status'];
   completedAt: string | null;
 }

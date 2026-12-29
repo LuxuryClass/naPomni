@@ -1,4 +1,4 @@
-import type { Reminder, Team } from '../../../types';
+import type { ReminderOccurrence, Team } from '../../../types';
 import { ReminderDate } from '../ReminderDate/ReminderDate';
 import { ReminderStatus } from '../ReminderStatus/ReminderStatus';
 import { formatTime } from '../../../utils/date';
@@ -6,16 +6,16 @@ import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
 import s from './ReminderCard.module.css';
 
 interface Props {
-  reminder: Reminder;
+  reminder: ReminderOccurrence;
   team?: Team;
   index: number;
-  onOpen: (reminder: Reminder) => void;
+  onOpen: (reminder: ReminderOccurrence) => void;
   onComplete: (id: string) => Promise<void>;
 }
 
 export function ReminderCard({ reminder, team, index, onOpen, onComplete }: Props) {
   return (
-    <article data-reminder-id={reminder.id} className={s.card} style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
+    <article data-reminder-id={reminder.id} data-series-id={reminder.reminderId} className={s.card} style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
       <button type="button" className={s.main} aria-haspopup="dialog" onClick={() => onOpen(reminder)}>
         <ReminderDate reminder={reminder} size="small" />
         <span className={s.body}>
@@ -27,7 +27,7 @@ export function ReminderCard({ reminder, team, index, onOpen, onComplete }: Prop
                 <span>•</span>
               </>
             )}
-            <span>{formatTime(reminder.date)}</span>
+            <span>{formatTime(reminder.scheduledAt)}</span>
           </span>
         </span>
       </button>

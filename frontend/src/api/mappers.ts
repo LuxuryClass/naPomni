@@ -1,5 +1,5 @@
-import type { Team, UserProfile } from '../types';
-import type { TeamDto, UserDto } from './dto';
+import { occurrenceKey, type ReminderOccurrence, type Team, type UserProfile } from '../types';
+import type { ReminderOccurrenceDto, TeamDto, UserDto } from './dto';
 import { teamInitials } from '../utils/teamInitials';
 
 export function mapUser(dto: UserDto): UserProfile {
@@ -19,5 +19,15 @@ export function mapTeam(dto: TeamDto): Team {
     role: dto.role,
     color: dto.color ?? 'var(--team-blue)',
     icon: dto.icon ?? undefined,
+  };
+}
+
+export function mapOccurrence(dto: ReminderOccurrenceDto): ReminderOccurrence {
+  const { authorLastName, authorFirstName, authorEmail, description, ...item } = dto;
+  return {
+    ...item,
+    id: occurrenceKey(dto.reminderId, dto.occurrenceDate),
+    description: description ?? '',
+    authorName: [authorLastName, authorFirstName].filter(Boolean).join(' ') || authorEmail || undefined,
   };
 }

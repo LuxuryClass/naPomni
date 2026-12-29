@@ -21,8 +21,8 @@ interface Props {
 export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSubmit }: Props) {
   const editing = initial !== null;
   const [title, setTitle] = useState(initial?.title ?? '');
-  const [date, setDate] = useState(initial ? toPickerValue(initial.date) : '');
-  const [time, setTime] = useState(initial ? formatTime(initial.date) : '10:00');
+  const [date, setDate] = useState(initial ? toPickerValue(initial.startLocal) : '');
+  const [time, setTime] = useState(initial ? formatTime(initial.startLocal) : '10:00');
   const [timeTouched, setTimeTouched] = useState(false);
   const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
   const validTime = timePattern.test(time);
@@ -58,7 +58,7 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
     setTimeTouched(true);
     const [hour, minute] = time.split(':').map(Number);
 
-    const iso = validTime
+    const startLocal = validTime
       ? fromPickerValue(date, hour, minute)
       : fromPickerValue(date);
 
@@ -72,15 +72,15 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
     if (!title.trim()) next.title = 'Введите название напоминания';
     else if (/[\p{Cc}\u2028\u2029]/u.test(title)) next.title = 'Укажите название в одну строку без управляющих символов';
     if (description.includes('\0')) next.description = 'Удалите нулевой символ из описания';
-    if (!iso) {
+    if (!startLocal) {
       next.date = true;
       next.dateText = 'Введите дату в формате ДД.ММ.ГГГГ';
-    } else if (!editing && new Date(iso).getTime() < Date.now()) {
+    } else if (!editing && new Date(startLocal).getTime() < Date.now()) {
       next.date = true;
       next.dateText = 'Дата уже прошла';
     }
     setErrors(next);
-    if (Object.keys(next).length || !iso) {
+    if (Object.keys(next).length || !startLocal) {
       stay();
       return;
     }
@@ -88,7 +88,8 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
     setSaving(true);
     try {
       await onSubmit({
-        title: title.trim(), description: description.trim(), date: iso, teamId,
+        title: title.trim(), description: description.trim(), startLocal, teamId,
+        timeZoneId: initial?.timeZoneId ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
         repeatEvery: repeatMode === 'repeat' ? interval : null,
         repeatUnit: repeatMode === 'repeat' ? repeatUnit : null,
       });
@@ -115,6 +116,7 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
       <Modal.Header>{editing ? 'Редактирование напоминания' : 'Создать напоминание'}</Modal.Header>
       <Modal.Body>
         <div className={s.form}>
+          {initial?.repeatUnit && <span>Указана дата начала серии. Изменения применятся ко всем повторениям.</span>}
           <label className={s.field}>
             <span className={s.label}>Название напоминания *</span>
             <Input size="medium" value={title} onValueChange={setTitle} placeholder="Название напоминания" width="100%" maxLength={200} error={!!errors.title} />

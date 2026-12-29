@@ -44,7 +44,10 @@ export function AppLayout() {
 
   const reminderCountsByTeam = useMemo(() => {
     const counts = new Map<string, number>();
+    const counted = new Set<string>();
     for (const reminder of reminders.items) {
+      if (counted.has(reminder.reminderId)) continue;
+      counted.add(reminder.reminderId);
       counts.set(reminder.teamId, (counts.get(reminder.teamId) ?? 0) + 1);
     }
     return counts;

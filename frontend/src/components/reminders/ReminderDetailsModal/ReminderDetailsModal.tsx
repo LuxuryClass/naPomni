@@ -3,7 +3,7 @@ import { ConfirmModal } from '../../ConfirmModal';
 import { useId, useState } from 'react';
 import { Button, Modal } from '@skbkontur/react-ui';
 import { IconTrashCanRegular64 } from '@skbkontur/icons/IconTrashCanRegular64';
-import type { Reminder, Team } from '../../../types';
+import type { ReminderOccurrence, Team } from '../../../types';
 import { ReminderDate } from '../ReminderDate/ReminderDate';
 import { ReminderStatus } from '../ReminderStatus/ReminderStatus';
 import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
@@ -13,10 +13,10 @@ import { formatRepeat } from '../../../utils/repeat';
 import s from './ReminderDetailsModal.module.css';
 
 interface Props {
-  reminder: Reminder;
+  reminder: ReminderOccurrence;
   team?: Team;
   onClose: () => void;
-  onEdit: (reminder: Reminder) => void;
+  onEdit: (reminder: ReminderOccurrence) => void;
   onComplete: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }
@@ -39,7 +39,7 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
       setSaving(true);
       setDeleteError('');
       try {
-        await onDelete(reminder.id);
+        await onDelete(reminder.reminderId);
       } catch (reason) {
         setDeleteError(reason instanceof Error ? reason.message : 'Не удалось удалить напоминание.');
       } finally {
@@ -52,7 +52,9 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
         <div className={s.confirmContent}>
           <IconTrashCanRegular64 aria-hidden="true" />
           <h2 id={titleId}>Удалить напоминание?</h2>
-          <p className={s.confirmMessage}>Напоминание «{reminder.title}» будет удалено. Уверены, что хотите удалить это напоминание?</p>
+          <p className={s.confirmMessage}>{reminder.repeatUnit
+            ? `Удалить все повторения напоминания «${reminder.title}»?`
+            : `Напоминание «${reminder.title}» будет удалено. Уверены, что хотите удалить это напоминание?`}</p>
           {deleteError && <p role="alert" className={s.error}>{deleteError}</p>}
         </div>
       </ConfirmModal>
@@ -79,19 +81,19 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
       <Modal.Body>
         {reminder.description && <p className={s.description}>{reminder.description}</p>}
         <dl className={s.details}>
-          <dt>Когда</dt><dd>{formatFull(reminder.date)}</dd>
+          <dt>Когда</dt><dd>{formatFull(reminder.scheduledAt)}</dd>
           <dt>Повтор</dt><dd>{formatRepeat(reminder)}</dd>
           {Boolean(reminder.repeatEvery && reminder.repeatUnit) && (
             <>
               <dt>Следующая дата</dt>
-              <dd>{reminder.nextDate ? formatFull(reminder.nextDate) : '—'}</dd>
+              <dd>{reminder.nextFireAt ? formatFull(reminder.nextFireAt) : '—'}</dd>
             </>
           )}
           <dt>Telegram-чат</dt><dd><ReminderDestinations teamId={reminder.teamId} /></dd>
-          {reminder.lastSentAt && (
+          {reminder.lastDelivery?.deliveredAt && (
             <>
               <dt>Последний раз</dt>
-              <dd>{formatFull(reminder.lastSentAt)}</dd>
+              <dd>{formatFull(reminder.lastDelivery?.deliveredAt)}</dd>
             </>
           )}
           <dt>Автор</dt><dd>{reminder.authorName ?? '—'}</dd>

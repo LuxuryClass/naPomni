@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import type { Reminder, Team } from '../types';
+import type { ReminderOccurrence, Team } from '../types';
 
-export function useReminderFilters(items: Reminder[], teams: Team[], teamId: string | undefined, query: string) {
+export function useReminderFilters(items: ReminderOccurrence[], teams: Team[], teamId: string | undefined, query: string) {
   const teamsById = useMemo(() => new Map(teams.map(team => [team.id, team])), [teams]);
   const search = query.trim().toLowerCase();
   const visible = useMemo(() => items.filter(item =>

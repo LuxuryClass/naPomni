@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ThemeContext, ThemeFactory } from '@skbkontur/react-ui';
-import type { Reminder, Team } from '../../../types';
+import type { ReminderOccurrence, Team } from '../../../types';
 import { calendarTheme } from '../../../styles/calendarTheme';
 import { dayKey, formatDayTitle, formatTime, parsePickerDate, toPickerValue } from '../../../utils/date';
 import { getReminderStatus } from '../../../utils/reminderStatus';
@@ -22,9 +22,9 @@ const panelTheme = ThemeFactory.create({
 }, calendarTheme);
 
 interface Props {
-  reminders: Reminder[];
+  reminders: ReminderOccurrence[];
   teams: Team[];
-  onOpenReminder: (reminder: Reminder) => void;
+  onOpenReminder: (reminder: ReminderOccurrence) => void;
   onCompleteReminder: (id: string) => Promise<void>;
 }
 
@@ -51,10 +51,10 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
   }, [selectedDate]);
 
   const byDay = useMemo(() => {
-    const days = new Map<string, Reminder[]>();
-    const sorted = [...reminders].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+    const days = new Map<string, ReminderOccurrence[]>();
+    const sorted = [...reminders].sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
     for (const reminder of sorted) {
-      const key = dayKey(new Date(reminder.date));
+      const key = reminder.occurrenceDate;
       const items = days.get(key);
       if (items) items.push(reminder);
       else days.set(key, [reminder]);
@@ -119,7 +119,7 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
               {selectedItems.map(reminder => {
                 const team = teamsById.get(reminder.teamId);
                 return (
-                  <li className={s.reminder} key={reminder.id} data-reminder-id={reminder.id}>
+                  <li className={s.reminder} key={reminder.id} data-reminder-id={reminder.id} data-series-id={reminder.reminderId}>
                     <button
                       type="button"
                       className={s.reminderTitle}
@@ -138,7 +138,7 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
                           <span aria-hidden="true">•</span>
                         </>
                       )}
-                      <span>{WEEKDAY.format(new Date(reminder.date))}, {formatTime(reminder.date)}</span>
+                      <span>{WEEKDAY.format(new Date(reminder.scheduledAt))}, {formatTime(reminder.scheduledAt)}</span>
                     </span>
                     {reminder.description && <span className={s.description}>{reminder.description}</span>}
                   </li>

@@ -13,12 +13,12 @@ import { CalendarPanel } from '../../components/calendar/CalendarPanel/CalendarP
 import { ReminderCard } from '../../components/reminders/ReminderCard/ReminderCard';
 import { ReminderDetailsModal } from '../../components/reminders/ReminderDetailsModal/ReminderDetailsModal';
 import { useReminderAnimations } from '../../hooks/useReminderAnimations';
-import type { Reminder, ReminderDraft } from '../../types';
+import type { ReminderOccurrence, ReminderDraft } from '../../types';
 import s from './MainPage.module.css';
 
 export function MainPage() {
   const { teams, activeTeam, reminders, query, setQuery, view, setView, show } = useAppLayout();
-  const { items, loading, error, reload, create, update, remove } = reminders;
+  const { items, loading, error, reload, create, update, toggleCompletion, remove } = reminders;
   const activeTeamId = activeTeam?.id;
   const { visible, teamsById, searching } = useReminderFilters(items, teams, activeTeamId, query);
   const groups = useReminderGroups(visible)[view];
@@ -29,8 +29,8 @@ export function MainPage() {
     const editing = form?.initial;
     try {
       if (editing) {
-        await update(editing.id, draft);
-        animateSave(editing.id, 'edit');
+        const saved = await update(editing, draft);
+        animateSave(saved.id, 'edit');
         show('Напоминание обновлено');
       } else {
         const created = await create(draft);
@@ -47,13 +47,13 @@ export function MainPage() {
     const reminder = items.find(item => item.id === id);
     if (!reminder) return;
     try {
-      await update(id, { completed: !reminder.completed });
+      await toggleCompletion(reminder);
     } catch (e) {
       show(errorMessage(e, 'Не удалось изменить статус напоминания'));
     }
   };
 
-  const renderCards = (reminders: Reminder[]) =>
+  const renderCards = (reminders: ReminderOccurrence[]) =>
     reminders.map((reminder, index) => (
       <ReminderCard
         key={reminder.id}

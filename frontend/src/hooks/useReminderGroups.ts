@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Reminder } from '../types';
+import type { ReminderOccurrence } from '../types';
 import { getGroup } from '../utils/date';
 
 const titles = { today: 'Сегодня', week: 'Эта неделя', later: 'Далее' };
@@ -8,18 +8,18 @@ const monthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'long' });
 interface Group {
   key: string;
   title: string;
-  reminders: Reminder[];
+  reminders: ReminderOccurrence[];
 }
 
-export function groupReminders(items: Reminder[], today: Date) {
+export function groupReminders(items: ReminderOccurrence[], today: Date) {
   const active = new Map<string, Group>();
   const archive = new Map<string, Group>();
-  const sorted = [...items].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  const sorted = [...items].sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
 
   for (const reminder of sorted) {
     const period = getGroup(reminder, today);
     if (period === 'archive') {
-      const date = new Date(reminder.date);
+      const date = new Date(reminder.scheduledAt);
       const year = date.getFullYear();
       const key = `${year}-${date.getMonth()}`;
       let month = archive.get(key);
@@ -42,7 +42,7 @@ export function groupReminders(items: Reminder[], today: Date) {
   return { active: [...active.values()], archive: months };
 }
 
-export function useReminderGroups(items: Reminder[]) {
+export function useReminderGroups(items: ReminderOccurrence[]) {
   const [today, setToday] = useState(() => new Date());
 
   useEffect(() => {

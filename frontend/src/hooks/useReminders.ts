@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as api from '../api/reminders';
 import { errorMessage } from '../api/client';
-import type { Reminder, ReminderDraft } from '../types';
+import type { ReminderOccurrence, ReminderDraft } from '../types';
 
 export function useReminders() {
-  const [items, setItems] = useState<Reminder[]>([]);
+  const [items, setItems] = useState<ReminderOccurrence[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,14 +23,20 @@ export function useReminders() {
   useEffect(() => { void reload(); }, [reload]);
 
   const create = useCallback(async (draft: ReminderDraft) => {
-    const r = await api.createReminder(draft);
-    setItems(prev => [r, ...prev]);
-    return r;
+    const rows = await api.createReminder(draft);
+    setItems(prev => [...rows, ...prev]);
+    return rows[0];
   }, []);
 
-  const update = useCallback(async (id: string, patch: Partial<Reminder>) => {
-    const r = await api.updateReminder(id, patch);
-    setItems(prev => prev.map(x => (x.id === id ? r : x)));
+  const update = useCallback(async (initial: ReminderOccurrence, draft: ReminderDraft) => {
+    const rows = await api.updateReminder(initial, draft);
+    setItems(prev => [...rows, ...prev.filter(item => item.reminderId !== initial.reminderId)]);
+    return rows.find(item => item.id === initial.id) ?? rows[0];
+  }, []);
+
+  const toggleCompletion = useCallback(async (item: ReminderOccurrence) => {
+    const updated = await api.setCompletion(item, item.status !== 'Completed');
+    setItems(prev => prev.map(row => row.id === updated.id ? updated : row));
   }, []);
 
   const remove = useCallback(async (id: string, onRemoved?: () => Promise<void>) => {
@@ -38,9 +44,9 @@ export function useReminders() {
     try {
       await onRemoved?.();
     } finally {
-      setItems(prev => prev.filter(x => x.id !== id));
+      setItems(prev => prev.filter(x => x.reminderId !== id));
     }
   }, []);
 
-  return { items, loading, error, reload, create, update, remove };
+  return { items, loading, error, reload, create, update, toggleCompletion, remove };
 }
