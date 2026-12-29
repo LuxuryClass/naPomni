@@ -14,11 +14,6 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: {
-        // В RemindersController три абсолютных маршрута ~/reminders обходят префикс контроллера.
-        '^/api/reminders(?:/(?:archive|calendar))?([?]|$)': {
-          target,
-          rewrite: path => path.slice('/api'.length),
-        },
         '/api': { target },
       },
     },

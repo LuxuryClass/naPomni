@@ -33,6 +33,11 @@ export interface UserDto {
   lastName?: string | null;
 }
 
+export type TeamInviteDto = { teamId: string } & (
+  | { status: 'Active'; token: string; expiresAt: string }
+  | { status: 'Expired' | 'None'; token: null; expiresAt: string | null }
+);
+
 export interface TeamDto {
   teamId: string;
   name: string;

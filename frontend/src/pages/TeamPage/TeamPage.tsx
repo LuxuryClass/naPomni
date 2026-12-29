@@ -111,7 +111,7 @@ function TeamDetails({ team, user, onAction }: Props) {
       <section>
         <div className={s.actions}>
           <h2>Участники {!state.loading && state.ok && <span className={s.count}>{members.length}</span>}</h2>
-          {useDemoAuth && rights.invite && <Button onClick={() => setInviting(true)}>Пригласить</Button>}
+          {rights.invite && <Button onClick={() => setInviting(true)}>Пригласить</Button>}
         </div>
         {state.loading ? <p>Загружаем участников…</p> : !state.ok && (
           <p role="alert">{errorMessage(state.error, 'Не удалось загрузить участников.')} <Button onClick={reloadMembers}>Повторить</Button></p>
@@ -175,7 +175,10 @@ function TeamDetails({ team, user, onAction }: Props) {
         {rights.delete && <Button onClick={() => setPending({ type: 'delete' })}><span className={s.danger}>{labels.delete}</span></Button>}
       </footer>
 
-      {useDemoAuth && rights.invite && inviting && <InviteModal teamId={team.id} user={user} onClose={() => setInviting(false)} />}
+      {rights.invite && inviting && <InviteModal teamId={team.id} user={user} onClose={() => {
+        setInviting(false);
+        if (!useDemoAuth) reloadMembers();
+      }} />}
       {!useDemoAuth && rights.manageChannels && telegram && <TelegramModal teamId={team.id}
         chat={telegram === 'connect' ? undefined : telegram}
         onClose={() => setTelegram(undefined)}
