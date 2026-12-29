@@ -22,6 +22,7 @@ public static class DependencyInjection
             .AddJsonOptions(options =>
             {
                 options.AllowInputFormatterExceptionMessages = false;
+                options.JsonSerializerOptions.Converters.Add(new MemberRoleJsonConverter());
                 ConfigureJson(options.JsonSerializerOptions);
             })
             .ConfigureApiBehaviorOptions(options =>

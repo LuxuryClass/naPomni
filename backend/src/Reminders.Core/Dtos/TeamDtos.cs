@@ -26,6 +26,11 @@ public class TeamCreateRequest : TeamSettingsRequest { }
 
 public class TeamUpdateRequest : TeamSettingsRequest { }
 
+public class ChangeMemberRoleRequest
+{
+    public required MemberRole Role { get; set; }
+}
+
 public class TeamResponse
 {
     public Guid TeamId { get; set; }
