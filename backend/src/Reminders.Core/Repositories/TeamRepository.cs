@@ -14,11 +14,11 @@ public class TeamRepository : ITeamRepository
         this.dbContext = dbContext;
     }
 
-    public async Task<Team?> FindByIdAsync(Guid teamId, CancellationToken cancellationToken)
+    public Task<TeamMember?> FindMembershipWithTeamAsync(Guid teamId, Guid userId, CancellationToken cancellationToken)
     {
-        return await dbContext.Teams
-            .AsNoTracking()
-            .SingleOrDefaultAsync(team => team.Id == teamId, cancellationToken);
+        return ActiveMembers()
+            .Include(member => member.Team)
+            .SingleOrDefaultAsync(member => member.TeamId == teamId && member.UserId == userId, cancellationToken);
     }
 
     public async Task<Team?> FindByInviteHashAsync(string tokenHash, CancellationToken cancellationToken)
@@ -38,9 +38,8 @@ public class TeamRepository : ITeamRepository
 
     public async Task<IReadOnlyList<TeamMember>> ListMembershipsByUserIdAsync(Guid userId, CancellationToken cancellationToken)
     {
-        return await dbContext.TeamMembers
-            .AsNoTracking()
-            .Where(member => member.UserId == userId && member.User.DeactivatedAt == null)
+        return await ActiveMembers()
+            .Where(member => member.UserId == userId)
             .Include(member => member.Team)
             .ToListAsync(cancellationToken);
     }
@@ -94,18 +93,18 @@ public class TeamRepository : ITeamRepository
 
     public async Task<TeamMember?> FindMemberAsync(Guid teamId, Guid userId, CancellationToken cancellationToken)
     {
-        return await dbContext.TeamMembers
-            .AsNoTracking()
-            .SingleOrDefaultAsync(member => member.TeamId == teamId
-                && member.UserId == userId
-                && member.User.DeactivatedAt == null, cancellationToken);
+        return await ActiveMembers()
+            .SingleOrDefaultAsync(member => member.TeamId == teamId && member.UserId == userId, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<TeamMember>> ListMembersAsync(Guid teamId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TeamMember>> ListMembersAsync(
+        Guid teamId,
+        Guid requesterId,
+        CancellationToken cancellationToken)
     {
-        return await dbContext.TeamMembers
-            .AsNoTracking()
-            .Where(member => member.TeamId == teamId && member.User.DeactivatedAt == null)
+        var members = ActiveMembers().Where(member => member.TeamId == teamId);
+        return await members
+            .Where(_ => members.Any(requester => requester.UserId == requesterId))
             .Include(member => member.User)
             .ToListAsync(cancellationToken);
     }
@@ -184,5 +183,12 @@ public class TeamRepository : ITeamRepository
             trackedMember.State = EntityState.Detached;
 
         dbContext.TeamMembers.Add(member);
+    }
+
+    private IQueryable<TeamMember> ActiveMembers()
+    {
+        return dbContext.TeamMembers
+            .AsNoTracking()
+            .Where(member => member.User.DeactivatedAt == null);
     }
 }

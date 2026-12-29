@@ -101,11 +101,10 @@ public sealed class TeamService
 
     public async Task<TeamResponse> GetAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
-        var member = await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
-        var team = await teamRepository.FindByIdAsync(teamId, cancellationToken)
-            ?? throw new NotFoundException(TeamNotFoundMessage);
+        var member = await teamRepository.FindMembershipWithTeamAsync(teamId, userId, cancellationToken)
+            ?? throw new ForbiddenException(TeamAccess.AccessDeniedMessage);
 
-        return ToResponse(team, member.Role);
+        return ToResponse(member.Team, member.Role);
     }
 
     public async Task<IReadOnlyList<TeamMemberResponse>> ListMembersAsync(
@@ -113,9 +112,10 @@ public sealed class TeamService
         Guid teamId,
         CancellationToken cancellationToken)
     {
-        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
+        var members = await teamRepository.ListMembersAsync(teamId, userId, cancellationToken);
+        if (members.Count == 0)
+            throw new ForbiddenException(TeamAccess.AccessDeniedMessage);
 
-        var members = await teamRepository.ListMembersAsync(teamId, cancellationToken);
         return members.Select(member => new TeamMemberResponse
         {
             UserId = member.UserId,

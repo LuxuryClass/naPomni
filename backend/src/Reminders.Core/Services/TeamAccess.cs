@@ -7,6 +7,8 @@ namespace Reminders.Core.Services;
 
 public sealed class TeamAccess
 {
+    internal const string AccessDeniedMessage = "У вас нет доступа к этой команде.";
+
     private readonly ITeamRepository teamRepository;
 
     public TeamAccess(ITeamRepository teamRepository)
@@ -18,7 +20,7 @@ public sealed class TeamAccess
     public async Task<TeamMember> RequireMembershipAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
         return await teamRepository.FindMemberAsync(teamId, userId, cancellationToken)
-            ?? throw new ForbiddenException("У вас нет доступа к этой команде.");
+            ?? throw new ForbiddenException(AccessDeniedMessage);
     }
 
     public async Task<TeamMember> RequireMembershipForUpdateAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)

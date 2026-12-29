@@ -1,3 +1,4 @@
+using Reminders.Core.Database;
 using Reminders.Core.Exceptions;
 using Reminders.Core.Repositories;
 using Reminders.Core.Utils;
@@ -9,28 +10,33 @@ public sealed class DeliveryService
     private readonly IDeliveryRepository deliveryRepository;
     private readonly IChannelRepository channelRepository;
     private readonly TeamAccess teamAccess;
+    private readonly ITransactionalUnitOfWork unitOfWork;
     private readonly TimeProvider timeProvider;
 
     public DeliveryService(
         IDeliveryRepository deliveryRepository,
         IChannelRepository channelRepository,
         TeamAccess teamAccess,
+        ITransactionalUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(deliveryRepository);
         ArgumentNullException.ThrowIfNull(channelRepository);
         ArgumentNullException.ThrowIfNull(teamAccess);
+        ArgumentNullException.ThrowIfNull(unitOfWork);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         this.deliveryRepository = deliveryRepository;
         this.channelRepository = channelRepository;
         this.teamAccess = teamAccess;
+        this.unitOfWork = unitOfWork;
         this.timeProvider = timeProvider;
     }
 
     public async Task RetryAsync(Guid userId, Guid teamId, Guid deliveryId, CancellationToken cancellationToken)
     {
-        await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await teamAccess.RequireMembershipForUpdateAsync(userId, teamId, cancellationToken);
 
         var delivery = await deliveryRepository.FindByIdAsync(teamId, deliveryId, cancellationToken)
             ?? throw new NotFoundException("Отправка не найдена.");
@@ -51,5 +57,7 @@ public sealed class DeliveryService
             throw new ConflictException(
                 ErrorCodes.DeliveryRetryConflict, "Состояние отправки изменилось. Обновите карточку напоминания.");
         }
+
+        await transaction.CommitAsync(cancellationToken);
     }
 }

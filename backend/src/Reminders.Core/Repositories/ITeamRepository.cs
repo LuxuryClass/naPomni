@@ -5,7 +5,7 @@ namespace Reminders.Core.Repositories;
 
 public interface ITeamRepository
 {
-    Task<Team?> FindByIdAsync(Guid teamId, CancellationToken cancellationToken);
+    Task<TeamMember?> FindMembershipWithTeamAsync(Guid teamId, Guid userId, CancellationToken cancellationToken);
     Task<Team?> FindByIdForUpdateAsync(Guid teamId, CancellationToken cancellationToken);
     Task<Team?> FindByInviteHashAsync(string tokenHash, CancellationToken cancellationToken);
 
@@ -17,7 +17,7 @@ public interface ITeamRepository
 
     Task<TeamMember?> FindMemberAsync(Guid teamId, Guid userId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<TeamMember>> ListMembersAsync(Guid teamId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<TeamMember>> ListMembersAsync(Guid teamId, Guid requesterId, CancellationToken cancellationToken);
     Task<bool> HasOtherActiveAdministratorAsync(Guid teamId, Guid userId, CancellationToken cancellationToken);
     Task UpdateSettingsAsync(Team team, CancellationToken cancellationToken);
     Task SetInviteAsync(
