@@ -1,4 +1,4 @@
-import type { TeamDraft, TeamMember } from '../types';
+import type { MemberRole, TeamDraft, TeamMember } from '../types';
 import { getJson, request, requestJson } from './client';
 import type { TeamDto } from './dto';
 import { mapTeam } from './mappers';
@@ -14,6 +14,14 @@ export async function fetchTeams(signal?: AbortSignal) {
 
 export function fetchMembers(teamId: string, signal?: AbortSignal) {
   return getJson<TeamMember[]>(`teams/${teamId}/members`, signal);
+}
+
+export async function changeMemberRole(teamId: string, userId: string, role: MemberRole) {
+  await request(`teams/${teamId}/members/${userId}/role`, { method: 'PUT', body: { role } });
+}
+
+export async function removeMember(teamId: string, userId: string) {
+  await request(`teams/${teamId}/members/${userId}`, { method: 'DELETE' });
 }
 
 export async function createTeam(draft: TeamDraft) {

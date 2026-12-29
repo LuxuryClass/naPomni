@@ -17,6 +17,7 @@ interface LayoutContext {
   user: UserProfile;
   teams: Team[];
   updateTeam: ReturnType<typeof useTeams>['updateTeam'];
+  reloadTeams: () => void;
   reminders: ReturnType<typeof useReminders>;
   show: (text: string) => void;
   query: string;
@@ -57,7 +58,7 @@ export function AppLayout() {
     return counts;
   }, [reminders.items]);
 
-  const context: LayoutContext = { user, teams, updateTeam, reminders, show, query, setQuery, view, setView };
+  const context: LayoutContext = { user, teams, updateTeam, reloadTeams: reload, reminders, show, query, setQuery, view, setView };
 
   return (
     <div className={s.app} data-modal-open={creatingTeam}>

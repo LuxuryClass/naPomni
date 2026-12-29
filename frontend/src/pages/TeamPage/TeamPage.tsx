@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react';
 import { useDemoAuth } from '../../api/auth';
 import { fetchMembers } from '../../api/teamRequests';
 import { useAsync } from '../../hooks/useAsync';
-import { errorMessage } from '../../api/client';
+import { ApiError, errorMessage } from '../../api/client';
 import { generatePath, Link, useNavigate } from 'react-router-dom';
 import { Button, DropdownMenu, MenuItem } from '@skbkontur/react-ui';
 import { IconArrowCLeftRegular20 } from '@skbkontur/icons/IconArrowCLeftRegular20';
@@ -47,6 +47,7 @@ export function TeamPage() {
 
 function TeamDetails({ team, user, onAction }: Props) {
   const navigate = useNavigate();
+  const { show, reloadTeams } = useAppLayout();
   const { chat, loading, error: chatError, reload } = useChannels(team.id);
   const loadMembers = useCallback(async (signal: AbortSignal) =>
     useDemoAuth ? teamMembers(user, team) : fetchMembers(team.id, signal), [user, team]);
@@ -70,13 +71,20 @@ function TeamDetails({ team, user, onAction }: Props) {
   }
 
   async function confirm() {
-    if (!pending || busy) return;
+    if (!pending || busy || !can(pending)) return;
     setBusy(true);
     try {
       await onAction(pending);
       cancel();
+      if ('userId' in pending && !useDemoAuth && pending.userId !== user.id) reloadMembers();
       if (pending.type === 'delete' || pending.type === 'leave') navigate(ROUTES.main, { replace: true });
     } catch (e) {
+      if (e instanceof ApiError && [403, 404, 409].includes(e.status)) {
+        cancel();
+        show(e.message);
+        reloadTeams();
+        return;
+      }
       setError(errorMessage(e, 'Не удалось сохранить изменения.'));
     } finally {
       setBusy(false);
@@ -121,9 +129,9 @@ function TeamDetails({ team, user, onAction }: Props) {
                   {memberAdmin && <IconJewelCrownRegular24 color="#DA9A00" align="none" />}
                   {memberAdmin ? 'Администратор' : 'Сотрудник'}
                 </span>
-                {useDemoAuth && can(changeRole) && (
-                  <DropdownMenu caption={
-                    <Button use="text" aria-label={`Действия с участником ${member.email}`}>
+                {can(changeRole) && (
+                  <DropdownMenu aria-label={`Действия с участником ${member.email}`} caption={
+                    <Button use="text">
                       <IconUiMenuDots3HRegular20 align="none" />
                     </Button>
                   }>

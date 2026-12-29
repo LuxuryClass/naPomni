@@ -6,6 +6,28 @@ const api = await loadApi('teamRequests');
 const draft = { name: 'Тест команды', color: '#00B74E', icon: 'rocket' };
 const admin = { ...draft, teamId: 't1', role: 'Admin' };
 
+test('смена роли и исключение адресованы конкретному участнику команды', async t => {
+  const member = 'teams/t1/members/u2';
+  expectRequests(t, [
+    ['PUT', member + '/role', { role: 'Admin' }, undefined, 204],
+    ['PUT', member + '/role', { role: 'Member' }, undefined, 204],
+    ['DELETE', member, undefined, undefined, 204],
+  ]);
+  await api.changeMemberRole('t1', 'u2', 'Admin');
+  await api.changeMemberRole('t1', 'u2', 'Member');
+  await api.removeMember('t1', 'u2');
+});
+
+test('сервер сообщает о последнем администраторе и утрате прав', async t => {
+  const member = 'teams/t1/members/u1';
+  expectRequests(t, [
+    ['PUT', member + '/role', { role: 'Member' }, { code: 'team_last_administrator' }, 409],
+    ['DELETE', member, undefined, undefined, 403],
+  ]);
+  await assert.rejects(api.changeMemberRole('t1', 'u1', 'Member'), { status: 409, code: 'team_last_administrator' });
+  await assert.rejects(api.removeMember('t1', 'u1'), { status: 403 });
+});
+
 test('новый аккаунт получает пустой список, после создания сохраняются роль и оформление', async t => {
   expectRequests(t, [
     ['GET', 'teams', undefined, []],

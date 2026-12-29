@@ -36,8 +36,14 @@ export function useTeams(user: UserProfile) {
       if (action.type === 'delete') await server.deleteTeam(teamId);
       else await server.leaveTeam(teamId);
       updateData(teams => teams.filter(team => team.id !== teamId));
-    } else {
-      throw new Error('Управление участниками пока недоступно.');
+    } else if (action.type === 'exclude') {
+      await server.removeMember(teamId, action.userId);
+    } else if (action.type === 'promote' || action.type === 'demote') {
+      const role = action.type === 'promote' ? 'Admin' : 'Member';
+      await server.changeMemberRole(teamId, action.userId, role);
+      if (action.userId === user.id) {
+        updateData(teams => teams.map(team => team.id === teamId ? { ...team, role } : team));
+      }
     }
   }
 
