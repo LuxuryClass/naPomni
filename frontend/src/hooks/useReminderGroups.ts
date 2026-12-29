@@ -11,15 +11,16 @@ interface Group {
   reminders: ReminderOccurrence[];
 }
 
-export function groupReminders(items: ReminderOccurrence[], today: Date) {
+export function groupReminders(items: ReminderOccurrence[], today: Date, archiveIds?: Set<string>) {
   const active = new Map<string, Group>();
   const archive = new Map<string, Group>();
   const sorted = [...items].sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
 
   for (const reminder of sorted) {
-    const period = getGroup(reminder, today);
+    const period = archiveIds?.has(reminder.id) ? 'archive' : getGroup(reminder, today);
     if (period === 'archive') {
-      const date = new Date(reminder.scheduledAt);
+      if (archiveIds && !archiveIds.has(reminder.id)) continue;
+      const date = new Date(reminder.occurrenceDate + 'T00:00:00');
       const year = date.getFullYear();
       const key = `${year}-${date.getMonth()}`;
       let month = archive.get(key);
@@ -42,7 +43,7 @@ export function groupReminders(items: ReminderOccurrence[], today: Date) {
   return { active: [...active.values()], archive: months };
 }
 
-export function useReminderGroups(items: ReminderOccurrence[]) {
+export function useToday() {
   const [today, setToday] = useState(() => new Date());
 
   useEffect(() => {
@@ -52,5 +53,9 @@ export function useReminderGroups(items: ReminderOccurrence[]) {
     return () => clearTimeout(timer);
   }, [today]);
 
-  return useMemo(() => groupReminders(items, today), [items, today]);
+  return today;
+}
+
+export function useReminderGroups(items: ReminderOccurrence[], today: Date, archiveIds?: Set<string>) {
+  return useMemo(() => groupReminders(items, today, archiveIds), [items, today, archiveIds]);
 }

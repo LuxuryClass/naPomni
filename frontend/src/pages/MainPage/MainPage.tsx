@@ -18,25 +18,19 @@ import s from './MainPage.module.css';
 
 export function MainPage() {
   const { teams, activeTeam, reminders, query, setQuery, view, setView, show } = useAppLayout();
-  const { items, loading, error, reload, create, update, toggleCompletion, remove } = reminders;
+  const { items, loading, error, reload, save, toggleCompletion, remove, loadMonth, nextMonth, archiveIds } = reminders;
   const activeTeamId = activeTeam?.id;
   const { visible, teamsById, searching } = useReminderFilters(items, teams, activeTeamId, query);
-  const groups = useReminderGroups(visible)[view];
-  const { viewedReminder, form, openCreate, openDetails, openEdit, close } = useReminderModals(items);
+  const groups = useReminderGroups(visible, reminders.today, archiveIds)[view];
+  const { viewedReminder, form, openCreate, openDetails, openEdit, close } = useReminderModals(items, show);
   const { columnsRef, animateSave, animateRemoval } = useReminderAnimations(Boolean(form));
 
   const handleSubmit = async (draft: ReminderDraft) => {
     const editing = form?.initial;
     try {
-      if (editing) {
-        const saved = await update(editing, draft);
-        animateSave(saved.id, 'edit');
-        show('Напоминание обновлено');
-      } else {
-        const created = await create(draft);
-        animateSave(created.id, 'create');
-        show('Напоминание добавлено');
-      }
+      const id = await save(draft, editing ?? undefined);
+      animateSave(id, editing ? 'edit' : 'create');
+      show(editing ? 'Напоминание обновлено' : 'Напоминание добавлено');
     } catch (e) {
       show(errorMessage(e, 'Не удалось сохранить напоминание'));
       throw e;
@@ -123,9 +117,15 @@ export function MainPage() {
                 </section>
               ))
             )}
+            {view === 'active' && nextMonth !== undefined && teams.length > 0 && (
+              <Button loading={reminders.updating} onClick={() => loadMonth(new Date(nextMonth))}>
+                Показать ещё за {new Date(nextMonth).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}
+              </Button>
+            )}
           </section>
 
           <CalendarPanel
+            onMonthChange={loadMonth}
             reminders={visible}
             teams={teams}
             onOpenReminder={openDetails}
@@ -143,7 +143,7 @@ export function MainPage() {
           onEdit={openEdit}
           onComplete={handleComplete}
           onDelete={async id => {
-            await remove(id, () => {
+            await remove(viewedReminder, () => {
               close();
               return animateRemoval(id);
             });

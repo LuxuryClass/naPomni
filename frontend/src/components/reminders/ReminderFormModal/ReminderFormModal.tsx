@@ -1,5 +1,5 @@
 import { IconTimeClockRegular16 } from '@skbkontur/icons/IconTimeClockRegular16';
-// src/components/reminders/ReminderFormModal.tsx
+import { useDemoAuth } from '../../../api/auth';
 import { useMemo, useState } from 'react';
 import { useUnsavedChanges } from '../../../hooks/useUnsavedChanges';
 import { ConfirmModal } from '../../ConfirmModal';
@@ -195,7 +195,7 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
           </label>
           <div className={s.field}>
             <span className={s.label}>Куда придёт</span>
-            <span className={s.hint}>Деморежим. Сообщения в Telegram не отправляются.</span>
+            {useDemoAuth && <span className={s.hint}>Деморежим. Сообщения в Telegram не отправляются.</span>}
             {teamId ? <ReminderDestinations teamId={teamId} /> : <span className={s.hint}>Сначала выберите команду</span>}
           </div>
         </div>

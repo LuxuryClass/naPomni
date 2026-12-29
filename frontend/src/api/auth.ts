@@ -7,7 +7,7 @@ const sessionKey = 'napomni.demo.session';
 const accountKey = (email: string) => 'napomni.demo.account.' + email;
 export const useDemoAuth = import.meta.env.VITE_USE_MOCKS !== 'false';
 
-// Пока команды и напоминания работают локально, им нужен синхронный доступ к профилю.
+// Текущий профиль загружен при проверке серверной сессии.
 let serverUser: UserProfile | null = null;
 
 export async function loadSession(signal: AbortSignal) {

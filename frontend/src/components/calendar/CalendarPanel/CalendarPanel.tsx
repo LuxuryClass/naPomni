@@ -22,6 +22,7 @@ const panelTheme = ThemeFactory.create({
 }, calendarTheme);
 
 interface Props {
+  onMonthChange: (date: Date, includeNext?: boolean) => void;
   reminders: ReminderOccurrence[];
   teams: Team[];
   onOpenReminder: (reminder: ReminderOccurrence) => void;
@@ -34,7 +35,7 @@ const DAY_OFFSETS = new Map([
   ['ArrowLeft', -1], ['ArrowRight', 1], ['ArrowUp', -7], ['ArrowDown', 7],
 ]);
 
-export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteReminder }: Props) {
+export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteReminder, onMonthChange }: Props) {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const selectedButton = useRef<HTMLButtonElement>(null);
   const focusSelectedDay = useRef(false);
@@ -72,6 +73,7 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
     if (next.getFullYear() < firstYear || next.getFullYear() > lastYear) return;
 
     focusSelectedDay.current = true;
+    onMonthChange(next);
     setSelectedDate(next);
   };
 
@@ -82,7 +84,12 @@ export function CalendarPanel({ reminders, teams, onOpenReminder, onCompleteRemi
           value={toPickerValue(selectedDate)}
           minDate={`01.01.${firstYear}`}
           maxDate={`31.12.${lastYear}`}
-          onValueChange={value => setSelectedDate(parsePickerDate(value))}
+          onMonthChange={({ year, month }) => onMonthChange(new Date(year, month - 1, 1), true)}
+          onValueChange={value => {
+            const date = parsePickerDate(value);
+            onMonthChange(date);
+            setSelectedDate(date);
+          }}
           renderDay={props => {
             const date = parsePickerDate(props.date);
             const items = byDay.get(dayKey(date)) ?? [];
