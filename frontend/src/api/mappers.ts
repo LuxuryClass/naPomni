@@ -1,5 +1,6 @@
-import { occurrenceKey, type ReminderOccurrence, type Team, type UserProfile } from '../types';
-import type { ReminderOccurrenceDto, TeamDto, UserDto } from './dto';
+import type { Team, UserProfile } from '../types';
+import { occurrenceKey, type Reminder, type ReminderOccurrence } from '../types/reminder';
+import type { ReminderDto, ReminderOccurrenceDto, TeamDto, UserDto } from './dto';
 import { teamInitials } from '../utils/teamInitials';
 
 export function mapUser(dto: UserDto): UserProfile {
@@ -22,12 +23,30 @@ export function mapTeam(dto: TeamDto): Team {
   };
 }
 
-export function mapOccurrence(dto: ReminderOccurrenceDto): ReminderOccurrence {
-  const { authorLastName, authorFirstName, authorEmail, description, ...item } = dto;
+export function mapReminder(dto: ReminderDto): Reminder {
   return {
-    ...item,
+    reminderId: dto.reminderId,
+    teamId: dto.teamId,
+    title: dto.title,
+    description: dto.description ?? '',
+    startLocal: dto.startLocal,
+    timeZoneId: dto.timeZoneId,
+    repeatUnit: dto.repeatUnit,
+    repeatEvery: dto.repeatEvery,
+    version: dto.version,
+    nextFireAt: dto.nextFireAt,
+    authorName: [dto.authorLastName, dto.authorFirstName].filter(Boolean).join(' ') || dto.authorEmail || undefined,
+  };
+}
+
+export function mapOccurrence(dto: ReminderOccurrenceDto): ReminderOccurrence {
+  return {
+    ...mapReminder(dto),
     id: occurrenceKey(dto.reminderId, dto.occurrenceDate),
-    description: description ?? '',
-    authorName: [authorLastName, authorFirstName].filter(Boolean).join(' ') || authorEmail || undefined,
+    occurrenceDate: dto.occurrenceDate,
+    scheduledAt: dto.scheduledAt,
+    status: dto.status,
+    completedAt: dto.completedAt,
+    lastDelivery: dto.lastDelivery,
   };
 }
