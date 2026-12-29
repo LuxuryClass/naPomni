@@ -5,6 +5,14 @@ import { ApiError, getJson, request, requestJson } from '../src/api/client.ts';
 test('JSON-запрос передаёт тело и cookie текущего сайта', async t => {
   const body = { occurrenceDate: '2026-12-29', version: 3 };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === '/api/auth/csrf') {
+      assert.equal(options.method, 'GET');
+      assert.equal(options.credentials, 'same-origin');
+      assert.equal(options.headers.has('X-CSRF-Token'), false);
+      assert.equal(options.body, undefined);
+      return Response.json({ token: 'token-1' });
+    }
+    assert.equal(options.headers.get('X-CSRF-Token'), 'token-1');
     assert.equal(url, '/api/teams/1/reminders/2/complete');
     assert.equal(options.credentials, 'same-origin');
     assert.equal(options.method, 'POST');
@@ -18,9 +26,28 @@ test('JSON-запрос передаёт тело и cookie текущего с�
 
 test('запрос без тела ответа поддерживает 202 и 204', async t => {
   t.mock.method(globalThis, 'fetch', async (_, { method }) =>
-    new Response(null, { status: method === 'DELETE' ? 204 : 202 }));
+    method === 'GET' ? Response.json({ token: 'test' }) : new Response(null, { status: method === 'DELETE' ? 204 : 202 }));
   assert.equal((await request('reminders/2', { method: 'DELETE' })).status, 204);
   assert.equal((await request('deliveries/1/retry', { method: 'POST' })).status, 202);
+});
+
+test('если сервер не вернул токен, изменение не отправляется', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ token: '' }));
+  await assert.rejects(request('teams/1', { method: 'PATCH' }), { code: 'invalid_csrf_token' });
+  assert.deepEqual(fetch.mock.calls.map(call => call.arguments[0]), ['/api/auth/csrf']);
+});
+
+test('после отказа CSRF повторная попытка пользователя получает свежий токен', async t => {
+  let count = 0;
+  t.mock.method(globalThis, 'fetch', async (url, { headers }) => {
+    if (url === '/api/auth/csrf') return Response.json({ token: String(++count) });
+    if (headers.get('X-CSRF-Token') === '1') return Response.json({ code: 'csrf_invalid' }, { status: 400 });
+    assert.equal(headers.get('X-CSRF-Token'), '2');
+    return new Response(null, { status: 204 });
+  });
+  const save = () => request('teams/1', { method: 'PUT' });
+  await assert.rejects(save(), { status: 400, code: 'csrf_invalid' });
+  assert.equal((await save()).status, 204);
 });
 
 test('при конфликте сохраняются статус, код и сообщение сервера', async t => {

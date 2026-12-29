@@ -70,6 +70,14 @@ function parseError(text: string): ApiErrorDto {
 export async function request(path: string, { method = 'GET', body, signal }: RequestOptions = {}) {
   const headers = new Headers({ Accept: 'application/json' });
   if (body !== undefined) headers.set('Content-Type', 'application/json');
+  // Токен привязан к текущей сессии. Не сохраняем его между изменениями.
+  if (method !== 'GET') {
+    const data = await getJson<{ token: string }>('auth/csrf', signal);
+    if (typeof data?.token !== 'string' || !data.token.trim()) {
+      throw new ApiError(200, { code: 'invalid_csrf_token', message: 'Сервер не вернул CSRF-токен.' });
+    }
+    headers.set('X-CSRF-Token', data.token);
+  }
 
   const payload = JSON.stringify(body);
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
