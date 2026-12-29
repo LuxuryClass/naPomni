@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddExceptionHandler<AppExceptionHandler>();
         services.AddProblemDetails();
         services.AddCookieAuth(environment);
+        services.AddApiRateLimiting(configuration);
 
         services.AddControllers(ConfigureControllers)
             .AddJsonOptions(options =>
@@ -34,7 +35,7 @@ public static class DependencyInjection
         services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
 
         if (environment.IsDevelopment())
-            services.AddOpenApi();
+            services.AddOpenApi(options => options.AddOperationTransformer<RateLimitResponseTransformer>());
 
         var origins = GetAllowedOrigins(configuration, environment);
         services.AddCors(options => options.AddDefaultPolicy(policy =>
@@ -45,6 +46,7 @@ public static class DependencyInjection
             policy.WithOrigins(origins)
                 .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete)
                 .AllowAnyHeader()
+                .WithExposedHeaders("Retry-After")
                 .AllowCredentials();
         }));
 

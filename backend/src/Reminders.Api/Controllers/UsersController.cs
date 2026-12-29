@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Reminders.Api.Auth;
 using Reminders.Api.Infrastructure;
 using Reminders.Core.Dtos;
@@ -50,6 +51,7 @@ public sealed class UsersController : ControllerBase
     }
 
     [HttpPut("password")]
+    [EnableRateLimiting(RateLimitPolicies.ChangePassword)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]

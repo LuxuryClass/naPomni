@@ -17,10 +17,12 @@ app.UseStatusCodePages(context =>
     return httpContext.Response.WriteAsJsonAsync(error, httpContext.RequestAborted);
 });
 
+app.UseForwardedHeaders();
 app.UseRouting();
 app.UseCors();
 app.UseCookiePolicy();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())

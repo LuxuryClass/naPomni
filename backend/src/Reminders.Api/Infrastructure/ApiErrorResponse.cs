@@ -63,6 +63,7 @@ public sealed class ApiErrorResponse
             StatusCodes.Status405MethodNotAllowed => new("method_not_allowed", "Метод запроса не поддерживается."),
             StatusCodes.Status413PayloadTooLarge => new("payload_too_large", "Превышен допустимый размер запроса."),
             StatusCodes.Status415UnsupportedMediaType => new("unsupported_media_type", "Формат данных не поддерживается."),
+            StatusCodes.Status429TooManyRequests => new("rate_limit_exceeded", "Слишком много запросов. Повторите позже."),
             >= 500 => new("internal_error", "Произошла внутренняя ошибка сервера."),
             _ => new("request_failed", "Не удалось выполнить запрос.")
         };
