@@ -1,10 +1,13 @@
 import { useCallback } from 'react';
-import { fetchTeamChannels } from '../api/channels';
+import { fetchTeamChannels } from '../api/channelRequests';
 import { errorMessage } from '../api/client';
 import { useAsync } from './useAsync';
 
 export function useChannels(teamId: string) {
-  const load = useCallback((signal: AbortSignal) => fetchTeamChannels(teamId, signal), [teamId]);
+  const load = useCallback(
+    (signal: AbortSignal) => teamId ? fetchTeamChannels(teamId, signal) : Promise.resolve([]),
+    [teamId],
+  );
   const { state, reload } = useAsync(load);
   return {
     chat: !state.loading && state.ok ? state.data.find(item => item.type === 'Telegram') : undefined,

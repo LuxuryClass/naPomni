@@ -154,7 +154,7 @@ function TeamDetails({ team, user, onAction }: Props) {
       </footer>
 
       {rights.invite && inviting && <InviteModal teamId={team.id} user={user} onClose={() => setInviting(false)} />}
-      {rights.manageChannels && telegram && <TelegramModal user={user} teamId={team.id}
+      {rights.manageChannels && telegram && <TelegramModal teamId={team.id}
         chat={telegram === 'connect' ? undefined : telegram}
         onClose={() => setTelegram(undefined)}
         onSuccess={() => { setTelegram(undefined); reload(); }} />}
