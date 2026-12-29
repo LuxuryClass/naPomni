@@ -3,7 +3,11 @@ import { useChannels } from '../../../hooks/useChannels';
 import s from './ReminderDestinations.module.css';
 
 export function ReminderDestinations({ teamId }: { teamId: string }) {
-  const { chat, loading, error, reload } = useChannels(teamId);
+  const channel = useChannels(teamId);
+  return <ChannelInfo {...channel} />;
+}
+
+export function ChannelInfo({ chat, loading, error, reload }: ReturnType<typeof useChannels>) {
 
   return (
     <div className={s.root} aria-live="polite" aria-busy={loading}>

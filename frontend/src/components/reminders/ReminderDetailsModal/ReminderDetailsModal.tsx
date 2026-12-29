@@ -7,7 +7,7 @@ import type { ReminderOccurrence, Team } from '../../../types';
 import { ReminderDate } from '../ReminderDate/ReminderDate';
 import { ReminderStatus } from '../ReminderStatus/ReminderStatus';
 import { TeamLabel } from '../../teams/TeamLabel/TeamLabel';
-import { ReminderDestinations } from '../../channels/ReminderDestinations/ReminderDestinations';
+import { ReminderDelivery } from '../ReminderDelivery/ReminderDelivery';
 import { formatFull } from '../../../utils/date';
 import { formatRepeat } from '../../../utils/repeat';
 import s from './ReminderDetailsModal.module.css';
@@ -89,13 +89,7 @@ export function ReminderDetailsModal({ reminder, team, onClose, onEdit, onComple
               <dd>{reminder.nextFireAt ? formatFull(reminder.nextFireAt) : '—'}</dd>
             </>
           )}
-          <dt>Telegram-чат</dt><dd><ReminderDestinations teamId={reminder.teamId} /></dd>
-          {reminder.lastDelivery?.deliveredAt && (
-            <>
-              <dt>Последний раз</dt>
-              <dd>{formatFull(reminder.lastDelivery?.deliveredAt)}</dd>
-            </>
-          )}
+          <ReminderDelivery reminder={reminder} />
           <dt>Автор</dt><dd>{reminder.authorName ?? '—'}</dd>
         </dl>
       </Modal.Body>

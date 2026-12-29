@@ -15,6 +15,15 @@ export function fetchDayReminders(date: Date, signal?: AbortSignal) {
   return fetchOccurrences(`reminders?date=${dayKey(date)}`, signal);
 }
 
+// У серии может быть несколько отправок. Нужна отправка именно выбранного повторения.
+export async function fetchOccurrenceDelivery(teamId: string, reminderId: string, date: string, signal?: AbortSignal) {
+  const rows = await fetchDayReminders(new Date(date + 'T00:00:00'), signal);
+  const row = rows.find(item =>
+    item.teamId === teamId && item.reminderId === reminderId && item.occurrenceDate === date);
+  if (!row) throw new ApiError(404, { message: 'Повторение не найдено. Обновите список напоминаний.' });
+  return row.lastDelivery;
+}
+
 export function fetchCalendar(date: Date, teamId?: string, signal?: AbortSignal) {
   const query = new URLSearchParams({
     year: String(date.getFullYear()),

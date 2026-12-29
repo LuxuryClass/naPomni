@@ -3,7 +3,7 @@ import test from 'node:test';
 import { expectRequests, loadApi } from './helpers/requests.mjs';
 
 const api = await loadApi('reminderRequests');
-const { fetchDayReminders, fetchCalendar, fetchArchive } = await loadApi('occurrences');
+const { fetchDayReminders, fetchCalendar, fetchArchive, fetchOccurrenceDelivery } = await loadApi('occurrences');
 
 const settings = {
   title: 'Отчёт', description: '', startLocal: '2026-12-01T10:00:00',
@@ -66,6 +66,34 @@ test('статус меняется для указанной даты, повт
   assert.equal(completed.status, 'Completed');
   assert.equal((await api.setCompletion(completed, false)).status, 'Pending');
   await api.retryDelivery('team', 'd1');
+});
+
+test('доставка относится только к выбранной команде, серии и дате', async t => {
+  const delivery = { deliveryId: 'd1', status: 'Failed', channelTargetId: 'chat', lastError: 'Ошибка' };
+  const path = 'reminders?date=2026-12-08';
+  expectRequests(t, [
+    ['GET', path, undefined, [
+      { ...occurrence, teamId: 'other' },
+      { ...occurrence, reminderId: 'r2' },
+      { ...occurrence, occurrenceDate: '2026-12-01' },
+      { ...occurrence, lastDelivery: delivery },
+    ]],
+    ['GET', path, undefined, [occurrence]],
+    ['GET', path, undefined, []],
+  ]);
+  const load = () => fetchOccurrenceDelivery('team', 'r1', occurrence.occurrenceDate);
+  assert.deepEqual(await load(), delivery);
+  assert.equal(await load(), null);
+  await assert.rejects(load(), { status: 404 });
+});
+
+test('повтор отправки не дублирует запрос при конфликте или отвязанном чате', async t => {
+  const path = 'teams/team/deliveries/d1/retry';
+  const codes = ['delivery_retry_conflict', 'channel_detached'];
+  expectRequests(t, codes.map(code => ['POST', path, undefined, { code }, 409]));
+  for (const code of codes) {
+    await assert.rejects(api.retryDelivery('team', 'd1'), { status: 409, code });
+  }
 });
 
 test('нет сессии и конфликт версии не подменяются демоданными', async t => {

@@ -1,0 +1,15 @@
+.status {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--urgent);
+}
+
+.note {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
