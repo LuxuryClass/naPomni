@@ -159,7 +159,7 @@ public static class DependencyInjection
         services.AddOptions<SchedulerOptions>()
             .Bind(configuration.GetSection(SchedulerOptions.SectionName));
 
-        services.AddScoped<ISchedulerService>(provider =>
+        services.AddScoped<SchedulerService>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<SchedulerOptions>>().Value;
 

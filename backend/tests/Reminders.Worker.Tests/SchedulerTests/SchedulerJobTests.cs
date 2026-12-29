@@ -1,6 +1,11 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Reminders.Core.Database;
+using Reminders.Core.Models;
+using Reminders.Core.Repositories;
 using Reminders.Core.Services.Background;
 using Reminders.Worker.Jobs;
 
@@ -16,13 +21,9 @@ public class SchedulerJobTests
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var timeProvider = new ObservableTimeProvider();
-        var firstScheduler = new ControlledScheduler();
-        var secondScheduler = new ControlledScheduler();
-        var schedulers = new Queue<ControlledScheduler>([firstScheduler, secondScheduler]);
-
-        await using var services = new ServiceCollection()
-            .AddScoped<ISchedulerService>(_ => schedulers.Dequeue())
-            .BuildServiceProvider(validateScopes: true);
+        var firstPass = new ControlledUnitOfWork();
+        var secondPass = new ControlledUnitOfWork();
+        await using var services = CreateServices(firstPass, secondPass);
 
         using var job = new SchedulerJob(
             Interval,
@@ -34,24 +35,24 @@ public class SchedulerJobTests
         await job.StartAsync(cancellationToken);
         try
         {
-            await firstScheduler.Started.WaitAsync(TestTimeout, cancellationToken);
-            Assert.False(firstScheduler.Disposed.IsCompleted);
-            Assert.False(secondScheduler.Started.IsCompleted);
+            await firstPass.Started.WaitAsync(TestTimeout, cancellationToken);
+            Assert.False(firstPass.Disposed.IsCompleted);
+            Assert.False(secondPass.Started.IsCompleted);
 
-            firstScheduler.Complete();
-            await firstScheduler.Disposed.WaitAsync(TestTimeout, cancellationToken);
+            firstPass.Complete();
+            await firstPass.Disposed.WaitAsync(TestTimeout, cancellationToken);
 
             await timeProvider.DelayStarted.WaitAsync(TestTimeout, cancellationToken);
             timeProvider.Advance(Interval);
 
-            await secondScheduler.Started.WaitAsync(TestTimeout, cancellationToken);
-            Assert.False(secondScheduler.Disposed.IsCompleted);
+            await secondPass.Started.WaitAsync(TestTimeout, cancellationToken);
+            Assert.False(secondPass.Disposed.IsCompleted);
 
-            secondScheduler.Complete();
-            await secondScheduler.Disposed.WaitAsync(TestTimeout, cancellationToken);
+            secondPass.Complete();
+            await secondPass.Disposed.WaitAsync(TestTimeout, cancellationToken);
 
-            Assert.Equal(1, firstScheduler.CallCount);
-            Assert.Equal(1, secondScheduler.CallCount);
+            Assert.Equal(1, firstPass.CallCount);
+            Assert.Equal(1, secondPass.CallCount);
         }
         finally
         {
@@ -63,11 +64,8 @@ public class SchedulerJobTests
     public async Task StopAsyncCancelsTheSchedulerAndDisposesItsScope()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var scheduler = new ControlledScheduler();
-
-        await using var services = new ServiceCollection()
-            .AddScoped<ISchedulerService>(_ => scheduler)
-            .BuildServiceProvider(validateScopes: true);
+        var pass = new ControlledUnitOfWork();
+        await using var services = CreateServices(pass);
 
         using var job = new SchedulerJob(
             Interval,
@@ -80,9 +78,9 @@ public class SchedulerJobTests
         CancellationToken schedulerToken;
         try
         {
-            schedulerToken = await scheduler.Started.WaitAsync(TestTimeout, cancellationToken);
+            schedulerToken = await pass.Started.WaitAsync(TestTimeout, cancellationToken);
             Assert.False(schedulerToken.IsCancellationRequested);
-            Assert.False(scheduler.Disposed.IsCompleted);
+            Assert.False(pass.Disposed.IsCompleted);
         }
         finally
         {
@@ -90,11 +88,30 @@ public class SchedulerJobTests
         }
 
         Assert.True(schedulerToken.IsCancellationRequested);
-        Assert.True(scheduler.Disposed.IsCompletedSuccessfully);
-        Assert.Equal(1, scheduler.CallCount);
+        Assert.True(pass.Disposed.IsCompletedSuccessfully);
+        Assert.Equal(1, pass.CallCount);
     }
 
-    private sealed class ControlledScheduler : ISchedulerService, IAsyncDisposable
+    private static ServiceProvider CreateServices(params ControlledUnitOfWork[] passes)
+    {
+        var queue = new Queue<ControlledUnitOfWork>(passes);
+        var reminders = Substitute.For<IReminderRepository>();
+        reminders.ListDueForUpdateAsync(Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Reminder>());
+
+        return new ServiceCollection()
+            .AddScoped<ITransactionalUnitOfWork>(_ => queue.Dequeue())
+            .AddScoped(provider => new SchedulerService(
+                reminders,
+                Substitute.For<IChannelRepository>(),
+                Substitute.For<IDeliveryRepository>(),
+                provider.GetRequiredService<ITransactionalUnitOfWork>(),
+                TimeProvider.System,
+                batchSize: 1))
+            .BuildServiceProvider(validateScopes: true);
+    }
+
+    private sealed class ControlledUnitOfWork : ITransactionalUnitOfWork, IAsyncDisposable
     {
         private readonly TaskCompletionSource<CancellationToken> started =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -108,12 +125,15 @@ public class SchedulerJobTests
         public Task Disposed => disposed.Task;
         public int CallCount => Volatile.Read(ref callCount);
 
-        public Task ScheduleDueAsync(CancellationToken cancellation)
+        public async Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellation)
         {
             Interlocked.Increment(ref callCount);
             started.TrySetResult(cancellation);
-            return completion.Task.WaitAsync(cancellation);
+            await completion.Task.WaitAsync(cancellation);
+            return Substitute.For<IDbContextTransaction>();
         }
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public void Complete() => completion.SetResult();
 

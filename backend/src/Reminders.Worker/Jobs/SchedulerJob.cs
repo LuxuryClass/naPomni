@@ -20,7 +20,7 @@ public sealed class SchedulerJob : PeriodicJob
     protected override async Task RunOnceAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
-        var scheduler = scope.ServiceProvider.GetRequiredService<ISchedulerService>();
+        var scheduler = scope.ServiceProvider.GetRequiredService<SchedulerService>();
 
         await scheduler.ScheduleDueAsync(cancellationToken);
     }

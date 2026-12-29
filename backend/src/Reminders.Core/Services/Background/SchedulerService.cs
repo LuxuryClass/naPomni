@@ -5,7 +5,7 @@ using Reminders.Core.Utils;
 
 namespace Reminders.Core.Services.Background;
 
-public sealed class SchedulerService : ISchedulerService
+public sealed class SchedulerService
 {
     private readonly IReminderRepository reminderRepository;
     private readonly IChannelRepository channelRepository;
