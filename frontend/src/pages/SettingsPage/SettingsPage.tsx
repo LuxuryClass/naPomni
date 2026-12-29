@@ -66,7 +66,8 @@ export function SettingsPage() {
         )}
       </section>
       {confirmExit && (
-        <ConfirmModal title="Остались несохранённые изменения" large width={700} tone="primary"
+        <ConfirmModal title="Остались несохранённые изменения" large centered width={700} tone="danger"
+          actionsClassName={`kontur-danger ${s.warningActions}`}
           confirmText="Закрыть" cancelText="Остаться" onConfirm={leave} onCancel={stay}>
           <p className={s.warning}>Вы точно хотите покинуть страницу? Несохранённые изменения будут потеряны.</p>
         </ConfirmModal>

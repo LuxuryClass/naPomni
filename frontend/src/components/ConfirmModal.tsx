@@ -31,14 +31,16 @@ interface Props extends ActionsProps {
   title?: string;
   labelledBy?: string;
   width?: number;
+  centered?: boolean;
   actionsClassName?: string;
   children: ReactNode;
 }
 
-export function ConfirmModal({ title, labelledBy, width = 520, actionsClassName, children, ...actions }: Props) {
+export function ConfirmModal({ title, labelledBy, width = 520, centered, actionsClassName, children, ...actions }: Props) {
   return (
     <Modal width={`min(${width}px, 96vw)`} onClose={actions.onCancel} disableClose={actions.busy}
-      alignTop={actions.large} noClose={actions.large} mobileAppearance={actions.large ? 'top' : undefined}
+      alignTop={actions.large && !centered} noClose={actions.large}
+      mobileAppearance={centered ? 'center' : actions.large ? 'top' : undefined}
       aria-labelledby={labelledBy}>
       {title && <Modal.Header>{title}</Modal.Header>}
       <Modal.Body>{children}</Modal.Body>

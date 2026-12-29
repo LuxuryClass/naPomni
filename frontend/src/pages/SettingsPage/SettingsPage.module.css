@@ -107,7 +107,20 @@
 
 .error { color: var(--urgent); font-size: 16px; line-height: 20px; }
 
-.warning { margin: 16px 0; font-size: 18px; }
+.warning {
+  margin: 24px 12px 24px 0;
+  font-size: 18px;
+  line-height: 22px;
+}
+
+.warningActions {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 24px;
+  padding: 4px 12px 10px 0;
+}
+
+.warningActions button { font-size: 20px; }
 
 @media (max-width: 1100px) {
   .settings {
