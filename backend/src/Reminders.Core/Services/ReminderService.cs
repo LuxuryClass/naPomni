@@ -188,10 +188,7 @@ public sealed class ReminderService
         await teamAccess.RequireMembershipForUpdateAsync(userId, teamId, cancellationToken);
         RequestValidator.Validate(request);
 
-        var reminder = CreateDraft(
-            request.Title, request.Description, request.StartLocal, request.TimeZoneId,
-            request.RepeatUnit, request.RepeatEvery
-        );
+        var reminder = CreateDraft(request);
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         SetNextOccurrence(reminder, utcNow, isUpdate: false);
@@ -223,10 +220,7 @@ public sealed class ReminderService
 
         var reminder = await LockReminderAsync(teamId, reminderId, request.Version, cancellationToken);
 
-        var draft = CreateDraft(
-            request.Title, request.Description, request.StartLocal, request.TimeZoneId,
-            request.RepeatUnit, request.RepeatEvery
-        );
+        var draft = CreateDraft(request);
 
         if (reminder.StartLocal != draft.StartLocal
             || reminder.TimeZoneId != draft.TimeZoneId
@@ -475,42 +469,39 @@ public sealed class ReminderService
         }
     }
 
-    private static Reminder CreateDraft(
-        string title,
-        string? description,
-        DateTime? startLocal,
-        string timeZoneId,
-        RepeatUnit? repeatUnit,
-        int? repeatEvery)
+    private static Reminder CreateDraft(ReminderSettingsRequest request)
     {
-        if (title.Any(character => char.IsControl(character) || character is '\u2028' or '\u2029'))
+        if (request.Title.Any(character => char.IsControl(character) || character is '\u2028' or '\u2029'))
             throw new ValidationException("Укажите название напоминания в одну строку без управляющих символов.");
 
-        if (startLocal is not DateTime start || start.Kind != DateTimeKind.Unspecified)
+        if (request.Description?.Contains('\0') == true)
+            throw new ValidationException("Описание напоминания содержит недопустимый нулевой символ.");
+
+        if (request.StartLocal is not DateTime start || start.Kind != DateTimeKind.Unspecified)
             throw new ValidationException("Укажите дату и время без UTC и смещения, а часовой пояс передайте отдельно.");
 
         var normalizedStart = start.AddTicks(-(start.Ticks % TimeSpan.TicksPerMicrosecond));
         if (normalizedStart == DateTime.MinValue || start == DateTime.MaxValue)
             throw new ValidationException("Дата начала выходит за допустимый диапазон.");
 
-        var normalizedTimeZoneId = timeZoneId.Trim();
+        var normalizedTimeZoneId = request.TimeZoneId.Trim();
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(normalizedTimeZoneId, out _))
             throw new ValidationException("Указан неизвестный часовой пояс.");
 
-        if (repeatUnit is null && repeatEvery is not null)
+        if (request.RepeatUnit is null && request.RepeatEvery is not null)
             throw new ValidationException("Для разового напоминания интервал повтора должен быть пустым.");
 
-        if (repeatUnit is not null && repeatEvery is not > 0)
+        if (request.RepeatUnit is not null && request.RepeatEvery is not > 0)
             throw new ValidationException("Для периодического напоминания укажите положительный интервал повтора.");
 
         return new Reminder
         {
-            Title = title.Trim(),
-            Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+            Title = request.Title.Trim(),
+            Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
             StartLocal = normalizedStart,
             TimeZoneId = normalizedTimeZoneId,
-            RepeatUnit = repeatUnit,
-            RepeatEvery = repeatEvery
+            RepeatUnit = request.RepeatUnit,
+            RepeatEvery = request.RepeatEvery
         };
     }
 

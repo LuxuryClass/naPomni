@@ -16,19 +16,19 @@ public class UpdateProfileRequest
 
 public class ChangePasswordRequest
 {
-    [Required]
-    [MaxLength(ValidationLimits.PasswordMaxLength)]
+    [Required(ErrorMessage = "Укажите текущий пароль.")]
+    [MaxLength(ValidationLimits.PasswordMaxLength, ErrorMessage = "Текущий пароль должен содержать до {1} символов.")]
     public string CurrentPassword { get; set; } = null!;
 
-    [Required]
-    [MinLength(ValidationLimits.PasswordMinLength)]
-    [MaxLength(ValidationLimits.PasswordMaxLength)]
+    [Required(ErrorMessage = "Укажите новый пароль.")]
+    [MinLength(ValidationLimits.PasswordMinLength, ErrorMessage = "Новый пароль должен содержать не менее {1} символов.")]
+    [MaxLength(ValidationLimits.PasswordMaxLength, ErrorMessage = "Новый пароль должен содержать до {1} символов.")]
     public string NewPassword { get; set; } = null!;
 }
 
 public class DeactivateAccountRequest
 {
-    [Required]
+    [Required(ErrorMessage = "Передайте список назначений администраторов из предпросмотра деактивации.")]
     public Dictionary<Guid, Guid> AdministratorTransfers { get; set; } = null!;
 }
 

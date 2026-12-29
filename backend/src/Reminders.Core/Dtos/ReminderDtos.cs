@@ -4,59 +4,42 @@ using Reminders.Core.Validation;
 
 namespace Reminders.Core.Dtos;
 
-public class ReminderCreateRequest
+public abstract class ReminderSettingsRequest
 {
-    [Required]
-    [MaxLength(ValidationLimits.ReminderTitleMaxLength)]
+    [Required(ErrorMessage = "Укажите название напоминания.")]
+    [MaxLength(ValidationLimits.ReminderTitleMaxLength, ErrorMessage = "Название должно содержать до {1} символов.")]
     public string Title { get; set; } = null!;
 
-    [MaxLength(ValidationLimits.ReminderDescriptionMaxLength)]
+    [MaxLength(ValidationLimits.ReminderDescriptionMaxLength, ErrorMessage = "Описание должно содержать до {1} символов.")]
     public string? Description { get; set; }
 
-    [Required]
+    [Required(ErrorMessage = "Укажите дату и время напоминания.")]
     public DateTime? StartLocal { get; set; }
 
-    [Required]
+    [Required(ErrorMessage = "Укажите часовой пояс.")]
     public string TimeZoneId { get; set; } = null!;
 
-    [EnumDataType(typeof(RepeatUnit))]
+    [EnumDataType(typeof(RepeatUnit), ErrorMessage = "Указана неизвестная единица повтора.")]
     public RepeatUnit? RepeatUnit { get; set; }
 
-    [Range(1, int.MaxValue)]
+    [Range(1, int.MaxValue, ErrorMessage = "Интервал повтора должен быть положительным.")]
     public int? RepeatEvery { get; set; }
 }
 
-public class ReminderUpdateRequest
+public class ReminderCreateRequest : ReminderSettingsRequest { }
+
+public class ReminderUpdateRequest : ReminderSettingsRequest
 {
-    [Required]
-    [MaxLength(ValidationLimits.ReminderTitleMaxLength)]
-    public string Title { get; set; } = null!;
-
-    [MaxLength(ValidationLimits.ReminderDescriptionMaxLength)]
-    public string? Description { get; set; }
-
-    [Required]
-    public DateTime? StartLocal { get; set; }
-
-    [Required]
-    public string TimeZoneId { get; set; } = null!;
-
-    [EnumDataType(typeof(RepeatUnit))]
-    public RepeatUnit? RepeatUnit { get; set; }
-
-    [Range(1, int.MaxValue)]
-    public int? RepeatEvery { get; set; }
-
-    [Required]
+    [Required(ErrorMessage = "Укажите версию напоминания.")]
     public uint? Version { get; set; }
 }
 
 public class ReminderCompletionRequest
 {
-    [Required]
+    [Required(ErrorMessage = "Укажите дату повторения.")]
     public DateOnly? OccurrenceDate { get; set; }
 
-    [Required]
+    [Required(ErrorMessage = "Укажите версию напоминания.")]
     public uint? Version { get; set; }
 }
 

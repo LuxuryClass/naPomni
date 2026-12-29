@@ -25,27 +25,27 @@ public sealed class TeamAccess
 
     public async Task<TeamMember> RequireMembershipForUpdateAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
-        _ = await teamRepository.FindByIdForUpdateAsync(teamId, cancellationToken)
-            ?? throw new NotFoundException("Команда не найдена.");
-
+        await LockTeamAsync(teamId, cancellationToken);
         return await RequireMembershipAsync(userId, teamId, cancellationToken);
     }
 
-    public async Task RequireAdministratorForUpdateAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
+    public async Task<Team> RequireAdministratorForUpdateAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
-        var member = await RequireMembershipForUpdateAsync(userId, teamId, cancellationToken);
-        EnsureAdministrator(member);
+        var team = await LockTeamAsync(teamId, cancellationToken);
+        await RequireAdministratorAsync(userId, teamId, cancellationToken);
+        return team;
     }
 
     public async Task RequireAdministratorAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
         var member = await RequireMembershipAsync(userId, teamId, cancellationToken);
-        EnsureAdministrator(member);
-    }
-
-    private static void EnsureAdministrator(TeamMember member)
-    {
         if (member.Role != MemberRole.Admin)
             throw new ForbiddenException("Это действие доступно только администратору команды.");
+    }
+
+    private async Task<Team> LockTeamAsync(Guid teamId, CancellationToken cancellationToken)
+    {
+        return await teamRepository.FindByIdForUpdateAsync(teamId, cancellationToken)
+            ?? throw new NotFoundException("Команда не найдена.");
     }
 }

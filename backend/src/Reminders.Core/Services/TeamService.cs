@@ -14,7 +14,6 @@ namespace Reminders.Core.Services;
 public sealed class TeamService
 {
     private const int InviteLifetimeDays = 7;
-    private const string TeamNotFoundMessage = "Команда не найдена.";
     private const string InvalidInviteMessage = "Ссылка-приглашение недействительна или срок её действия истёк.";
     private const string InviteProtectionUnavailableMessage = "Защита приглашений временно недоступна. Попробуйте позже.";
 
@@ -88,8 +87,7 @@ public sealed class TeamService
         ArgumentNullException.ThrowIfNull(request);
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
-        var team = await LockTeamAsync(teamId, cancellationToken);
-        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
+        var team = await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
 
         ApplySettings(team, request);
         await teamRepository.UpdateSettingsAsync(team, cancellationToken);
@@ -134,8 +132,7 @@ public sealed class TeamService
     public async Task<TeamInviteResponse> CreateInviteAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
-        await LockTeamAsync(teamId, cancellationToken);
-        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
 
         var token = SecretTokens.Generate();
         var protectedToken = ProtectInviteToken(teamId, token);
@@ -155,8 +152,7 @@ public sealed class TeamService
     public async Task<TeamInviteResponse> GetInviteAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
-        var team = await LockTeamAsync(teamId, cancellationToken);
-        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
+        var team = await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
 
         var response = BuildInviteResponse(team);
         await transaction.CommitAsync(cancellationToken);
@@ -224,8 +220,7 @@ public sealed class TeamService
     public async Task RevokeInviteAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
-        await LockTeamAsync(teamId, cancellationToken);
-        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
 
         await teamRepository.ClearInviteAsync(teamId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -264,14 +259,17 @@ public sealed class TeamService
     }
 
     public async Task ChangeMemberRoleAsync(
-        Guid userId, Guid teamId, Guid memberUserId, MemberRole role, CancellationToken cancellationToken)
+        Guid userId,
+        Guid teamId,
+        Guid memberUserId,
+        MemberRole role,
+        CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(role))
             throw new ValidationException("Указана неизвестная роль в команде.");
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
-        await LockTeamAsync(teamId, cancellationToken);
-        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
 
         var member = await FindMemberAsync(teamId, memberUserId, cancellationToken);
         if (role != MemberRole.Admin)
@@ -289,8 +287,7 @@ public sealed class TeamService
     public async Task RemoveMemberAsync(Guid userId, Guid teamId, Guid memberUserId, CancellationToken cancellationToken)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
-        await LockTeamAsync(teamId, cancellationToken);
-        var actor = await teamAccess.RequireMembershipAsync(userId, teamId, cancellationToken);
+        var actor = await teamAccess.RequireMembershipForUpdateAsync(userId, teamId, cancellationToken);
         if (memberUserId != userId && actor.Role != MemberRole.Admin)
             throw new ForbiddenException("Исключать участников может только администратор команды.");
 
@@ -306,8 +303,7 @@ public sealed class TeamService
     public async Task DeleteAsync(Guid userId, Guid teamId, CancellationToken cancellationToken)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
-        await LockTeamAsync(teamId, cancellationToken);
-        await teamAccess.RequireAdministratorAsync(userId, teamId, cancellationToken);
+        await teamAccess.RequireAdministratorForUpdateAsync(userId, teamId, cancellationToken);
 
         await teamRepository.DeleteAsync(teamId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -364,12 +360,6 @@ public sealed class TeamService
     {
         _ = await userRepository.FindActiveByIdForUpdateAsync(userId, cancellationToken)
             ?? throw new ForbiddenException("Аккаунт недоступен.");
-    }
-
-    private async Task<Team> LockTeamAsync(Guid teamId, CancellationToken cancellationToken)
-    {
-        return await teamRepository.FindByIdForUpdateAsync(teamId, cancellationToken)
-            ?? throw new NotFoundException(TeamNotFoundMessage);
     }
 
     private async Task<TeamMember> FindMemberAsync(Guid teamId, Guid userId, CancellationToken cancellationToken)
