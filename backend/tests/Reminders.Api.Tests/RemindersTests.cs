@@ -33,7 +33,7 @@ public sealed class RemindersTests : IClassFixture<ApiFactory>
             Name = "Тестовая команда"
         }, cancellationToken);
 
-        using var client = factory.CreateAuthenticatedClient(user.Id);
+        using var client = await factory.CreateAuthenticatedClientAsync(user.Id, cancellationToken);
         var request = new ReminderCreateRequest
         {
             Title = "Подготовить отчёт",

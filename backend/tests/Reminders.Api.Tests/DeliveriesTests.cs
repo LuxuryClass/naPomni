@@ -28,7 +28,7 @@ public sealed class DeliveriesTests : IClassFixture<ApiFactory>
         var cancellationToken = TestContext.Current.CancellationToken;
         var (delivery, adminId) = await CreateFailedDeliveryAsync(cancellationToken);
         var memberId = await JoinAsMemberAsync(delivery.TeamId, adminId, cancellationToken);
-        using var client = factory.CreateAuthenticatedClient(memberId);
+        using var client = await factory.CreateAuthenticatedClientAsync(memberId, cancellationToken);
 
         using var response = await client.PostAsync(
             $"/api/teams/{delivery.TeamId}/deliveries/{delivery.Id}/retry", content: null, cancellationToken);

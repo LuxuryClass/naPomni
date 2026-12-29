@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Builder;
@@ -14,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Reminders.Api.Controllers;
 using Reminders.Core.Database;
 using Telegram.Bot;
 using Telegram.Bot.Requests;
@@ -25,6 +27,7 @@ namespace Reminders.Api.Tests.Infrastructure;
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private const string TestUserIdHeader = "X-Test-User-Id";
+    private const string CsrfHeader = "X-CSRF-Token";
 
     private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:18-alpine")
         .WithDatabase("napomni_api_tests")
@@ -42,11 +45,24 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await dbContext.Database.MigrateAsync(cancellationToken);
     }
 
-    public HttpClient CreateAuthenticatedClient(Guid userId)
+    public async Task<HttpClient> CreateAuthenticatedClientAsync(Guid userId, CancellationToken cancellationToken)
     {
         var client = CreateClient();
-        client.DefaultRequestHeaders.Add(TestUserIdHeader, userId.ToString("D"));
-        return client;
+
+        try
+        {
+            client.DefaultRequestHeaders.Add(TestUserIdHeader, userId.ToString("D"));
+            var csrf = Assert.IsType<CsrfTokenResponse>(await client.GetFromJsonAsync<CsrfTokenResponse>(
+                "/api/auth/csrf", cancellationToken));
+            Assert.False(string.IsNullOrWhiteSpace(csrf.Token));
+            client.DefaultRequestHeaders.Add(CsrfHeader, csrf.Token);
+            return client;
+        }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
     }
 
     protected override IHost CreateHost(IHostBuilder builder)

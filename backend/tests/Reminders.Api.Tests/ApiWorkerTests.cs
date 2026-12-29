@@ -44,7 +44,7 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
     public async Task CreateReminder_WorkerDeliversItAndApiReturnsDeliveryStatus()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var (teamId, adminId, targetId) = await SeedTeamWithChatAsync(cancellationToken);
+        var (teamId, adminId, targetId) = await SeedTeamWithChatAsync(TelegramChatId, cancellationToken);
         var fireAt = factory.Clock.GetUtcNow().UtcDateTime.AddHours(1);
         var reminder = new ReminderCreateRequest
         {
@@ -52,7 +52,7 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
             StartLocal = DateTime.SpecifyKind(fireAt, DateTimeKind.Unspecified),
             TimeZoneId = TimeZoneInfo.Utc.Id
         };
-        using var client = factory.CreateAuthenticatedClient(adminId);
+        using var client = await factory.CreateAuthenticatedClientAsync(adminId, cancellationToken);
         using var createResponse = await client.PostAsJsonAsync(
             $"/api/teams/{teamId}/reminders", reminder, cancellationToken);
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
@@ -107,7 +107,7 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
         const string chatTitle = "Команда в Telegram";
         var cancellationToken = TestContext.Current.CancellationToken;
         var (teamId, adminId) = await CreateTeamAsync(cancellationToken);
-        using var client = factory.CreateAuthenticatedClient(adminId);
+        using var client = await factory.CreateAuthenticatedClientAsync(adminId, cancellationToken);
         var channelsPath = $"/api/teams/{teamId}/channels";
 
         using var createResponse = await client.PostAsync(
@@ -166,6 +166,84 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
         Assert.Equal(updateId + 1L, savedState.UpdatesOffset);
     }
 
+    [Fact]
+    public async Task RetryDelivery_WorkerRedeliversItAndApiReturnsDeliveredStatus()
+    {
+        const long chatId = -1_000_000_000_003;
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (teamId, adminId, targetId) = await SeedTeamWithChatAsync(chatId, cancellationToken);
+        var delay = TimeSpan.FromHours(1);
+        var fireAt = factory.Clock.GetUtcNow().UtcDateTime.Add(delay);
+        var reminder = new ReminderCreateRequest
+        {
+            Title = "Отправить отчёт повторно",
+            StartLocal = DateTime.SpecifyKind(fireAt, DateTimeKind.Unspecified),
+            TimeZoneId = TimeZoneInfo.Utc.Id
+        };
+        using var client = await factory.CreateAuthenticatedClientAsync(adminId, cancellationToken);
+        using var createResponse = await client.PostAsJsonAsync(
+            $"/api/teams/{teamId}/reminders", reminder, cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        var created = Assert.IsType<ReminderResponse>(await createResponse.Content
+            .ReadFromJsonAsync<ReminderResponse>(cancellationToken));
+        var location = Assert.IsType<Uri>(createResponse.Headers.Location, exactMatch: false);
+
+        var telegram = Substitute.For<ITelegramBotClient>();
+        telegram.SendRequest(Arg.Any<SendMessageRequest>(), Arg.Any<CancellationToken>()).Returns(new Message());
+        await using var workerServices = CreateWorkerServices(telegram);
+        var scopeFactory = workerServices.GetRequiredService<IServiceScopeFactory>();
+        factory.Clock.Advance(delay);
+        await RunOnePassAsync(timer => new SchedulerJob(
+            PollInterval, timer, workerServices.GetRequiredService<ILogger<SchedulerJob>>(), scopeFactory),
+            cancellationToken);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<RemindersDbContext>();
+        var delivery = await dbContext.Deliveries.SingleAsync(
+            item => item.ReminderId == created.ReminderId, cancellationToken);
+        Assert.Equal(targetId, delivery.TargetId);
+        Assert.Equal(DeliveryStatus.Pending, delivery.Status);
+
+        // Готовим результат предыдущей неудачной попытки отправки.
+        delivery.Status = DeliveryStatus.Failed;
+        delivery.Attempts = 1;
+        delivery.LastError = "Тестовая ошибка доставки";
+        delivery.NextAttemptAt = fireAt.AddHours(1);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        using var retryResponse = await client.PostAsync(
+            $"/api/teams/{teamId}/deliveries/{delivery.Id}/retry", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.Accepted, retryResponse.StatusCode);
+        var pending = await dbContext.Deliveries.AsNoTracking().SingleAsync(
+            item => item.Id == delivery.Id, cancellationToken);
+        Assert.Equal(DeliveryStatus.Pending, pending.Status);
+        Assert.Equal(fireAt, pending.NextAttemptAt);
+
+        var dispatcherOptions = workerServices.GetRequiredService<IOptions<DispatcherOptions>>().Value;
+        await RunOnePassAsync(timer => new DispatcherJob(
+            PollInterval, timer, workerServices.GetRequiredService<ILogger<DispatcherJob>>(),
+            scopeFactory, dispatcherOptions.MaxParallelSends), cancellationToken);
+
+        var call = Assert.Single(telegram.ReceivedCalls());
+        var sent = Assert.IsType<SendMessageRequest>(call.GetArguments()[0]);
+        Assert.Equal(chatId, sent.ChatId.Identifier);
+        Assert.Contains(reminder.Title, sent.Text);
+
+        using var readResponse = await client.GetAsync(location, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, readResponse.StatusCode);
+        var details = await readResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        var lastDelivery = details.GetProperty("lastDelivery");
+        Assert.Equal(delivery.Id, lastDelivery.GetProperty("deliveryId").GetGuid());
+        Assert.Equal(nameof(DeliveryStatus.Delivered), lastDelivery.GetProperty("status").GetString());
+        Assert.Equal(fireAt, lastDelivery.GetProperty("deliveredAt").GetDateTime());
+
+        var saved = Assert.Single(await dbContext.Deliveries.AsNoTracking()
+            .Where(item => item.ReminderId == created.ReminderId)
+            .ToListAsync(cancellationToken));
+        Assert.Equal(delivery.Id, saved.Id);
+        Assert.Equal(2, saved.Attempts);
+    }
+
     private ServiceProvider CreateWorkerServices(ITelegramBotClient telegram)
     {
         var apiConfiguration = factory.Services.GetRequiredService<IConfiguration>();
@@ -181,7 +259,7 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
     }
 
     private async Task<(Guid TeamId, Guid AdminId, Guid TargetId)> SeedTeamWithChatAsync(
-        CancellationToken cancellationToken)
+        long chatId, CancellationToken cancellationToken)
     {
         var (teamId, adminId) = await CreateTeamAsync(cancellationToken);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -191,7 +269,7 @@ public sealed class ApiWorkerTests : IClassFixture<ApiFactory>
             Id = Guid.NewGuid(),
             TeamId = teamId,
             Type = ChannelType.Telegram,
-            Address = TelegramChatId.ToString(CultureInfo.InvariantCulture),
+            Address = chatId.ToString(CultureInfo.InvariantCulture),
             Title = "Тестовый чат",
             CreatedAt = factory.Clock.GetUtcNow().UtcDateTime
         };

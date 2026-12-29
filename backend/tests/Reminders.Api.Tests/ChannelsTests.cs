@@ -23,7 +23,7 @@ public sealed class ChannelsTests : IClassFixture<ApiFactory>
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var (teamId, adminId) = await CreateTeamAsync(cancellationToken);
-        using var client = factory.CreateAuthenticatedClient(adminId);
+        using var client = await factory.CreateAuthenticatedClientAsync(adminId, cancellationToken);
 
         using var createResponse = await client.PostAsync(
             $"/api/teams/{teamId}/channels/bindings", content: null, cancellationToken);
@@ -51,7 +51,7 @@ public sealed class ChannelsTests : IClassFixture<ApiFactory>
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var (teamId, adminId) = await CreateTeamAsync(cancellationToken);
-        using var client = factory.CreateAuthenticatedClient(adminId);
+        using var client = await factory.CreateAuthenticatedClientAsync(adminId, cancellationToken);
 
         using var response = await client.GetAsync(
             $"/api/teams/{teamId}/channels/bindings/current", cancellationToken);
@@ -64,7 +64,7 @@ public sealed class ChannelsTests : IClassFixture<ApiFactory>
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var (teamId, adminId) = await CreateTeamAsync(cancellationToken);
-        using var client = factory.CreateAuthenticatedClient(adminId);
+        using var client = await factory.CreateAuthenticatedClientAsync(adminId, cancellationToken);
         await using var scope = factory.Services.CreateAsyncScope();
         var channelService = scope.ServiceProvider.GetRequiredService<ChannelService>();
         var binding = await channelService.CreateBindingAsync(adminId, teamId, cancellationToken);
@@ -106,7 +106,7 @@ public sealed class ChannelsTests : IClassFixture<ApiFactory>
         var token = Assert.IsType<string>(invite.Token);
         var membership = await teamService.JoinAsync(user.Id, teamId, token, cancellationToken);
         Assert.Equal(MemberRole.Member, membership.Role);
-        using var client = factory.CreateAuthenticatedClient(user.Id);
+        using var client = await factory.CreateAuthenticatedClientAsync(user.Id, cancellationToken);
 
         using var response = await client.GetAsync($"/api/teams/{teamId}/channels", cancellationToken);
 
