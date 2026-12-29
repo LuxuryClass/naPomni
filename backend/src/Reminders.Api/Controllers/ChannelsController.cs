@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Reminders.Api.Auth;
+using Reminders.Api.Infrastructure;
 using Reminders.Core.Dtos;
 using Reminders.Core.Services;
 
@@ -8,6 +9,8 @@ namespace Reminders.Api.Controllers;
 [ApiController]
 [Route("teams/{teamId:guid}/channels")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType<ApiErrorResponse>(StatusCodes.Status500InternalServerError)]
 public sealed class ChannelsController : ControllerBase
 {
     private readonly ChannelService channelService;
@@ -19,6 +22,8 @@ public sealed class ChannelsController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<IReadOnlyList<ChannelTargetResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<ChannelTargetResponse>>> List(
         Guid teamId, CancellationToken cancellationToken)
     {
@@ -30,6 +35,12 @@ public sealed class ChannelsController : ControllerBase
     }
 
     [HttpPost("bindings")]
+    [ProducesResponseType<ChannelBindingResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ChannelBindingResponse>> CreateBinding(
         Guid teamId, CancellationToken cancellationToken)
     {
@@ -45,6 +56,11 @@ public sealed class ChannelsController : ControllerBase
     }
 
     [HttpPost("{targetId:guid}/replacement")]
+    [ProducesResponseType<ChannelBindingResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ChannelBindingResponse>> CreateReplacement(
         Guid teamId, Guid targetId, CancellationToken cancellationToken)
     {
@@ -62,6 +78,12 @@ public sealed class ChannelsController : ControllerBase
     }
 
     [HttpPost("{targetId:guid}/reconnection")]
+    [ProducesResponseType<ChannelBindingResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ChannelBindingResponse>> CreateReconnection(
         Guid teamId, Guid targetId, CancellationToken cancellationToken)
     {
@@ -79,6 +101,9 @@ public sealed class ChannelsController : ControllerBase
     }
 
     [HttpGet("bindings/current")]
+    [ProducesResponseType<ChannelBindingStatusResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ChannelBindingStatusResponse>> GetCurrentBindingStatus(
         Guid teamId,
         CancellationToken cancellationToken)
@@ -96,6 +121,9 @@ public sealed class ChannelsController : ControllerBase
     }
 
     [HttpGet("bindings/{bindingId:guid}")]
+    [ProducesResponseType<ChannelBindingStatusResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ChannelBindingStatusResponse>> GetBindingStatus(
         Guid teamId, Guid bindingId, CancellationToken cancellationToken)
     {
@@ -109,6 +137,11 @@ public sealed class ChannelsController : ControllerBase
     }
 
     [HttpDelete("bindings/{bindingId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CancelBinding(
         Guid teamId, Guid bindingId, CancellationToken cancellationToken)
     {
@@ -120,6 +153,10 @@ public sealed class ChannelsController : ControllerBase
     }
 
     [HttpDelete("{targetId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Remove(
         Guid teamId, Guid targetId, CancellationToken cancellationToken)
     {

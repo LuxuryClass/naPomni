@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Reminders.Api.Auth;
+using Reminders.Api.Infrastructure;
 using Reminders.Core.Dtos;
 using Reminders.Core.Services;
 
@@ -8,6 +9,8 @@ namespace Reminders.Api.Controllers;
 
 [ApiController]
 [Route("teams/{teamId:guid}/reminders")]
+[ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType<ApiErrorResponse>(StatusCodes.Status500InternalServerError)]
 public sealed class RemindersController : ControllerBase
 {
     private readonly ReminderService reminderService;
@@ -19,6 +22,8 @@ public sealed class RemindersController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<IReadOnlyList<ReminderResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<ReminderResponse>>> List(
         Guid teamId, CancellationToken cancellationToken)
     {
@@ -30,6 +35,9 @@ public sealed class RemindersController : ControllerBase
     }
 
     [HttpGet("{reminderId:guid}")]
+    [ProducesResponseType<ReminderResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ReminderResponse>> Get(
         Guid teamId, Guid reminderId, CancellationToken cancellationToken)
     {
@@ -41,6 +49,11 @@ public sealed class RemindersController : ControllerBase
     }
 
     [HttpPost]
+    [ProducesResponseType<ReminderResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status415UnsupportedMediaType)]
     public async Task<ActionResult<ReminderResponse>> Create(
         Guid teamId, ReminderCreateRequest request, CancellationToken cancellationToken)
     {
@@ -56,6 +69,12 @@ public sealed class RemindersController : ControllerBase
     }
 
     [HttpPut("{reminderId:guid}")]
+    [ProducesResponseType<ReminderResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status415UnsupportedMediaType)]
     public async Task<ActionResult<ReminderResponse>> Update(
         Guid teamId, 
         Guid reminderId, 
@@ -71,6 +90,11 @@ public sealed class RemindersController : ControllerBase
     }
 
     [HttpDelete("{reminderId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(
         Guid teamId, Guid reminderId, CancellationToken cancellationToken)
     {
@@ -82,6 +106,12 @@ public sealed class RemindersController : ControllerBase
     }
 
     [HttpPost("{reminderId:guid}/complete")]
+    [ProducesResponseType<ReminderOccurrenceResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status415UnsupportedMediaType)]
     public async Task<ActionResult<ReminderOccurrenceResponse>> Complete(
         Guid teamId, 
         Guid reminderId, 
@@ -97,6 +127,12 @@ public sealed class RemindersController : ControllerBase
     }
 
     [HttpPost("{reminderId:guid}/reopen")]
+    [ProducesResponseType<ReminderOccurrenceResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status415UnsupportedMediaType)]
     public async Task<ActionResult<ReminderOccurrenceResponse>> Reopen(
         Guid teamId,
         Guid reminderId,
@@ -111,7 +147,9 @@ public sealed class RemindersController : ControllerBase
         return Ok(occurrence);
     }
 
-    [HttpGet("~/reminders")]
+    [HttpGet("~/api/reminders")]
+    [ProducesResponseType<IReadOnlyList<ReminderOccurrenceResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IReadOnlyList<ReminderOccurrenceResponse>>> ListAll(
         [BindRequired] DateOnly date, CancellationToken cancellationToken)
     {
@@ -122,7 +160,10 @@ public sealed class RemindersController : ControllerBase
         return Ok(occurrences);
     }
 
-    [HttpGet("~/reminders/calendar")]
+    [HttpGet("~/api/reminders/calendar")]
+    [ProducesResponseType<IReadOnlyList<ReminderOccurrenceResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<ReminderOccurrenceResponse>>> ListCalendar(
         [BindRequired] int year,
         [BindRequired] int month,
@@ -137,7 +178,10 @@ public sealed class RemindersController : ControllerBase
         return Ok(occurrences);
     }
 
-    [HttpGet("~/reminders/archive")]
+    [HttpGet("~/api/reminders/archive")]
+    [ProducesResponseType<IReadOnlyList<ReminderOccurrenceResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<ReminderOccurrenceResponse>>> ListArchive(
         Guid? teamId, CancellationToken cancellationToken)
     {
