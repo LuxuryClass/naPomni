@@ -14,6 +14,8 @@ public static class CookieAuthSetup
     public static void AddCookieAuth(this IServiceCollection services, IHostEnvironment environment)
     {
         var development = environment.IsDevelopment();
+        var production = environment.IsProduction();
+        // За HTTPS-прокси API может получать HTTP. Secure задаём при записи обеих cookie.
         services.Configure<CookiePolicyOptions>(options =>
             options.Secure = development ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always);
 
@@ -22,7 +24,7 @@ public static class CookieAuthSetup
             options.Cookie.Name = development ? "naPomni.auth" : "__Host-naPomni.auth";
             options.Cookie.Path = "/";
             options.Cookie.HttpOnly = true;
-            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SameSite = production ? SameSiteMode.None : SameSiteMode.Lax;
             options.ExpireTimeSpan = TimeSpan.FromDays(7);
             options.SlidingExpiration = true;
             options.Events.OnValidatePrincipal = ValidatePrincipalAsync;
@@ -43,7 +45,7 @@ public static class CookieAuthSetup
             options.Cookie.Name = development ? "naPomni.csrf" : "__Host-naPomni.csrf";
             options.Cookie.Path = "/";
             options.Cookie.HttpOnly = true;
-            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SameSite = production ? SameSiteMode.None : SameSiteMode.Strict;
             options.HeaderName = CsrfHeaderName;
             options.SuppressReadingTokenFromFormBody = true;
         });
