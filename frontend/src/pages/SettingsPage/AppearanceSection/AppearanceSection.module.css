@@ -1,0 +1,28 @@
+.options {
+  margin-top: 30px;
+}
+
+.options h3 {
+  font-size: inherit;
+  margin-bottom: 30px;
+  font-weight: 600;
+}
+
+.options p {
+  padding: 24px 22px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-hint);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.options strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+}
+

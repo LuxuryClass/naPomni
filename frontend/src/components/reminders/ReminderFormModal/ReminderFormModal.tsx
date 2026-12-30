@@ -1,14 +1,17 @@
-import { IconTimeClockRegular16 } from '@skbkontur/icons/IconTimeClockRegular16';
 import { useDemoAuth } from '../../../api/auth';
 import { useMemo, useState } from 'react';
 import { useUnsavedChanges } from '../../../hooks/useUnsavedChanges';
 import { ConfirmModal } from '../../ConfirmModal';
-import { Button, Checkbox, DatePicker, Input, Modal, Select, Textarea, ThemeContext } from '@skbkontur/react-ui';
+import { Button, Checkbox, DatePicker, Input, Modal, Select, Textarea, ThemeContext, TimePicker } from '@skbkontur/react-ui';
 import { calendarTheme } from '../../../styles/calendarTheme';
 import type { Reminder, ReminderDraft, RepeatUnit, Team } from '../../../types';
 import { formatTime, fromPickerValue, toPickerValue } from '../../../utils/date';
 import { ReminderDestinations } from '../../channels/ReminderDestinations/ReminderDestinations';
 import s from './ReminderFormModal.module.css';
+
+const timeOptions = Array.from({ length: 24 }, (_, hour) =>
+  ['00', '15', '30', '45'].map(minute => `${String(hour).padStart(2, '0')}:${minute}`),
+).flat();
 
 interface Props {
   teams: Team[];
@@ -24,10 +27,8 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
   const [date, setDate] = useState(initial ? toPickerValue(initial.startLocal) : '');
   const [time, setTime] = useState(initial ? formatTime(initial.startLocal) : '10:00');
   const [timeTouched, setTimeTouched] = useState(false);
-  const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
-  const validTime = timePattern.test(time);
-  // Дополняем незаконченный ввод, чтобы проверить, может ли он стать корректным временем.
-  const timeError = !validTime && (timeTouched || !timePattern.test(time + '00:00'.slice(time.length)));
+  const validTime = TimePicker.validate(time);
+  const timeError = timeTouched && !validTime;
   const [teamId, setTeamId] = useState(initial?.teamId ?? defaultTeamId ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [repeatMode, setRepeatMode] = useState<'none' | 'repeat'>(initial?.repeatUnit ? 'repeat' : 'none');
@@ -46,7 +47,6 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
     description?: string;
     date?: boolean;
     dateText?: string;
-    time?: boolean;
     repeat?: boolean;
     team?: boolean;
   }>({});
@@ -68,7 +68,6 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
     if (repeatMode === 'repeat' && (
       !/^\d+$/.test(repeatEvery) || !Number.isInteger(interval) || interval < 1 || interval > 2147483647
     )) next.repeat = true;
-    if (!validTime) next.time = true;
     if (!title.trim()) next.title = 'Введите название напоминания';
     else if (/[\p{Cc}\u2028\u2029]/u.test(title)) next.title = 'Укажите название в одну строку без управляющих символов';
     if (description.includes('\0')) next.description = 'Удалите нулевой символ из описания';
@@ -80,7 +79,7 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
       next.dateText = 'Дата уже прошла';
     }
     setErrors(next);
-    if (Object.keys(next).length || !startLocal) {
+    if (Object.keys(next).length || !startLocal || !validTime) {
       stay();
       return;
     }
@@ -131,19 +130,19 @@ export function ReminderFormModal({ teams, initial, defaultTeamId, onClose, onSu
             <legend>Когда</legend>
             <div className={s.schedule}>
             <div className={s.field}>
-              <Input size="medium"
+              <TimePicker
+                size="medium"
                 aria-label="Время"
-                rightIcon={<IconTimeClockRegular16 />}
+                source={timeOptions}
+                useMobileNativeTimePicker
                 value={time}
                 onValueChange={setTime}
                 onFocus={() => setTimeTouched(false)}
                 onBlur={() => setTimeTouched(true)}
-                placeholder="ЧЧ:ММ"
-                maxLength={5}
                 width="100%"
                 error={timeError}
               />
-              {timeError && <span className={s.error}>Введите время от 00:00 до 23:59</span>}
+              {timeError && <span className={s.error}>Укажите время</span>}
             </div>
             <div className={s.field}>
               <ThemeContext.Provider value={calendarTheme}>

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { ThemeContext, ThemeFactory } from '@skbkontur/react-ui';
+import { AppearanceSection } from './AppearanceSection/AppearanceSection';
+import { AboutSection } from './AboutSection/AboutSection';
 import { IconPeople1Regular32 } from '@skbkontur/icons/IconPeople1Regular32';
 import { IconToolPencilRegular32 } from '@skbkontur/icons/IconToolPencilRegular32';
 import { IconInfoCircleRegular32 } from '@skbkontur/icons/IconInfoCircleRegular32';
@@ -45,7 +47,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className={s.settings} data-modal-open={confirmExit}>
+    <div className={s.settings} data-modal-open={confirmExit} data-about={section === sections[2]}>
       <nav className={s.menu} aria-label="Настройки">
         <h1>Настройки</h1>
         {sections.map(item => (
@@ -56,8 +58,10 @@ export function SettingsPage() {
           </button>
         ))}
       </nav>
-      <section className={s.content}>
+      <section key={section.title} className={s.content}>
         <h2>{section.title}</h2>
+        {section === sections[1] && <AppearanceSection />}
+        {section === sections[2] && <AboutSection />}
         {section === sections[0] && (
           <ThemeContext.Provider value={settingsTheme}>
             <ProfileForm draft={draft} onChange={setDraft} dirty={dirty} onReset={reset} />

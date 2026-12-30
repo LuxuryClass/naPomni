@@ -2,12 +2,14 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: clamp(240px, 16.5vw, 317px) minmax(0, 808px);
+  grid-template-columns: clamp(240px, 16.5vw, 317px) minmax(0, var(--content-width, 808px));
   grid-template-rows: minmax(0, 1fr);
   gap: clamp(32px, 3.85vw, 74px);
   margin: 38px 0 0;
   padding-bottom: 12px;
 }
+
+.settings[data-about='true'] { --content-width: 1000px; }
 
 .menu,
 .content {
