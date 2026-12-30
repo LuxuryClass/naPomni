@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using Reminders.Core;
 using Reminders.Core.Config;
 using Reminders.Worker.Jobs;
+using Telegram.Bot;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -19,11 +20,14 @@ builder.Services.AddHostedService<SchedulerJob>(provider =>
     );
 });
 
+var telegramSection = builder.Configuration.GetSection(TelegramOptions.SectionName);
 var skipTelegram = builder.Environment.IsDevelopment()
-    && string.IsNullOrWhiteSpace(builder.Configuration["Telegram:BotToken"]);
+    && string.IsNullOrWhiteSpace(telegramSection[nameof(TelegramOptions.BotToken)]);
 
 if (!skipTelegram)
 {
+    builder.Services.AddOptions<AppOptions>().ValidateOnStart();
+
     builder.Services.AddHostedService<DispatcherJob>(provider =>
     {
         var options = provider.GetRequiredService<IOptions<DispatcherOptions>>().Value;
@@ -52,7 +56,13 @@ if (!skipTelegram)
 
 var host = builder.Build();
 if (skipTelegram)
+{
     host.Services.GetRequiredService<ILogger<Program>>()
         .LogWarning("Не задан Telegram__BotToken. В Development запущен только SchedulerJob.");
+}
+else
+{
+    host.Services.GetRequiredService<ITelegramBotClient>();
+}
 
 host.Run();

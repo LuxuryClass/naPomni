@@ -29,6 +29,11 @@ public static class DependencyInjection
         services.AddLogging();
         services.AddContext(configuration);
         services.AddInviteProtection(configuration);
+        services.AddOptions<AppOptions>()
+            .Bind(configuration.GetSection(AppOptions.SectionName))
+            .Validate(
+                options => options.HasValidBaseUrl(),
+                "Задайте App__BaseUrl как абсолютный HTTP- или HTTPS-адрес без данных входа, параметров и фрагмента.");
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddScoped<IUserRepository, UserRepository>();
@@ -119,8 +124,14 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.TryAddSingleton<ITelegramBotClient>(_ =>
-            TelegramClientFactory.Create(configuration["Telegram:BotToken"]));
+        services.AddOptions<TelegramOptions>()
+            .Bind(configuration.GetSection(TelegramOptions.SectionName));
+
+        services.TryAddSingleton<ITelegramBotClient>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<TelegramOptions>>().Value;
+            return TelegramClientFactory.Create(options.BotToken);
+        });
         services.TryAddSingleton<TelegramSender>();
         services.TryAddSingleton<IChannelUpdatesReader, TelegramUpdatesReader>();
         services.TryAddScoped<IChannelConnector>(provider =>
@@ -203,16 +214,6 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        const string appBaseUrlError =
-            "Задайте App__BaseUrl как абсолютный HTTP- или HTTPS-адрес приложения.";
-
-        Uri? appBaseUri = null;
-        if (Uri.TryCreate(configuration["App:BaseUrl"], UriKind.Absolute, out var uri) &&
-            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-        {
-            appBaseUri = uri;
-        }
-
         services.AddOptions<DispatcherOptions>()
             .Bind(configuration.GetSection(DispatcherOptions.SectionName))
             .Validate(
@@ -220,12 +221,12 @@ public static class DependencyInjection
                 "Dispatcher:LeaseDuration должен быть больше нуля.")
             .Validate(
                 options => options.SendTimeout > TimeSpan.Zero,
-                "Dispatcher:SendTimeout должен быть больше нуля.")
-            .Validate(_ => appBaseUri is not null, appBaseUrlError);
+                "Dispatcher:SendTimeout должен быть больше нуля.");
 
         services.AddScoped<DispatcherService>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<DispatcherOptions>>().Value;
+            var app = provider.GetRequiredService<IOptions<AppOptions>>().Value;
 
             return new DispatcherService(
                 provider.GetRequiredService<IDeliveryRepository>(),
@@ -236,7 +237,7 @@ public static class DependencyInjection
                 provider.GetRequiredService<ILogger<DispatcherService>>(),
                 options.LeaseDuration,
                 options.SendTimeout,
-                appBaseUri ?? throw new InvalidOperationException(appBaseUrlError)
+                new Uri(app.BaseUrl, UriKind.Absolute)
             );
         });
     }
