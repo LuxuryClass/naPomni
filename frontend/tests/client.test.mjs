@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
 import { ApiError, getJson, request, requestJson } from '../src/api/client.ts';
+
+test('сборка с отдельным API отправляет CSRF, вход и проверку сессии с cookie на один адрес', async t => {
+  const [{ output }] = await build({
+    configFile: false, envDir: false, logLevel: 'silent',
+    define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('https://api.example.com/api/') },
+    build: {
+      write: false,
+      lib: { entry: fileURLToPath(new URL('../src/api/authRequests.ts', import.meta.url)), formats: ['es'] },
+    },
+  });
+  const auth = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'));
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push([url, options.method, options.credentials, options.headers.get('X-CSRF-Token')]);
+    return Response.json(url.endsWith('/csrf') ? { token: 'csrf' } : { id: '1', email: 'test@example.com' });
+  });
+  await auth.authenticate('login', 'test@example.com', 'test-password');
+  await auth.fetchSession();
+  assert.deepEqual(calls, [
+    ['https://api.example.com/api/auth/csrf', 'GET', 'include', null],
+    ['https://api.example.com/api/auth/login', 'POST', 'include', 'csrf'],
+    ['https://api.example.com/api/users/me', 'GET', 'include', null],
+  ]);
+});
 
 test('JSON-запрос передаёт тело и cookie текущего сайта', async t => {
   const body = { occurrenceDate: '2026-12-29', version: 3 };

@@ -1,6 +1,7 @@
 import type { ApiErrorDto } from './dto';
 
-const API_BASE_URL = '/api';
+const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL?.trim().replace(/\/+$/, '') || '/api';
+const credentials = /^(?:https?:)?\/\//i.test(API_BASE_URL) ? 'include' : 'same-origin';
 const TIMEOUT_MS = 15_000;
 
 interface RequestOptions {
@@ -85,7 +86,7 @@ export async function request(path: string, { method = 'GET', body, signal }: Re
     const response = await fetch(`${API_BASE_URL}/${path.replace(/^\/+/, '')}`, {
       method,
       headers,
-      credentials: 'same-origin',
+      credentials,
       body: payload,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
