@@ -25,6 +25,8 @@ public static class CookieAuthSetup
             options.Cookie.Path = "/";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = production ? SameSiteMode.None : SameSiteMode.Lax;
+            if (production)
+                options.Cookie.Extensions.Add("Partitioned");
             options.ExpireTimeSpan = TimeSpan.FromDays(7);
             options.SlidingExpiration = true;
             options.Events.OnValidatePrincipal = ValidatePrincipalAsync;
@@ -46,6 +48,8 @@ public static class CookieAuthSetup
             options.Cookie.Path = "/";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = production ? SameSiteMode.None : SameSiteMode.Strict;
+            if (production)
+                options.Cookie.Extensions.Add("Partitioned");
             options.HeaderName = CsrfHeaderName;
             options.SuppressReadingTokenFromFormBody = true;
         });
