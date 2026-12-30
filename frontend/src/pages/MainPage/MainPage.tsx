@@ -18,7 +18,7 @@ import s from './MainPage.module.css';
 
 export function MainPage() {
   const { teams, activeTeam, reminders, query, setQuery, view, setView, show } = useAppLayout();
-  const { items, loading, error, reload, save, toggleCompletion, remove, loadMonth, nextMonth, archiveIds } = reminders;
+  const { items, loading, error, reload, save, toggleCompletion, remove, loadMonth, archiveIds } = reminders;
   const activeTeamId = activeTeam?.id;
   const { visible, teamsById, searching } = useReminderFilters(items, teams, activeTeamId, query);
   const groups = useReminderGroups(visible, reminders.today, archiveIds)[view];
@@ -116,11 +116,6 @@ export function MainPage() {
                   <div className={s.groupItems}>{renderCards(reminders)}</div>
                 </section>
               ))
-            )}
-            {view === 'active' && nextMonth !== undefined && teams.length > 0 && (
-              <Button loading={reminders.updating} onClick={() => loadMonth(new Date(nextMonth))}>
-                Показать ещё за {new Date(nextMonth).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}
-              </Button>
             )}
           </section>
 

@@ -13,9 +13,7 @@ export function useReminders(teams: Team[]) {
   const [items, setItems] = useState<ReminderOccurrence[]>([]);
   const [archiveIds, setArchiveIds] = useState<Set<string>>();
   const [loading, setLoading] = useState(true);
-  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [nextMonth, setNextMonth] = useState<number>();
   const cache = useRef<CalendarData | undefined>(undefined);
   const request = useRef<AbortController | undefined>(undefined);
   const periods = useRef(new Set<number>());
@@ -26,7 +24,6 @@ export function useReminders(teams: Team[]) {
     const controller = new AbortController();
     request.current = controller;
     const { signal } = controller;
-    setUpdating(true);
     setError(null);
     try {
       if (useDemoAuth || !teams.length) {
@@ -40,16 +37,11 @@ export function useReminders(teams: Team[]) {
       cache.current = data;
       setItems(calendarItems(data));
       setArchiveIds(new Set(data.archive.map(row => row.id)));
-      const now = new Date();
-      let offset = 0;
-      while (data.months.has(monthStart(now, offset))) offset++;
-      setNextMonth(monthStart(now, offset));
     } catch (reason) {
       if (!signal.aborted) setError(errorMessage(reason, 'Не удалось загрузить напоминания. Попробуйте ещё раз.'));
     } finally {
       if (!signal.aborted) {
         request.current = undefined;
-        setUpdating(false);
         setLoading(false);
       }
     }
@@ -58,7 +50,6 @@ export function useReminders(teams: Team[]) {
   useEffect(() => {
     periods.current = new Set([monthStart(today), monthStart(today, 1)]);
     cache.current = undefined;
-    setNextMonth(undefined);
     setItems([]);
     setLoading(true);
     void load();
@@ -125,5 +116,5 @@ export function useReminders(teams: Team[]) {
     updateRows(rows => rows.filter(row => row.reminderId !== item.reminderId));
   }
 
-  return { items, today, archiveIds, loading, updating, error, reload: () => load(true), loadMonth, nextMonth, save, toggleCompletion, remove };
+  return { items, today, archiveIds, loading, error, reload: () => load(true), loadMonth, save, toggleCompletion, remove };
 }
