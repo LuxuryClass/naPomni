@@ -67,12 +67,10 @@ export function Sidebar({ teams, reminderCountsByTeam, user, onCreateTeam }: Pro
                     <span className={s.teamCountValue}>{reminderCount}</span>
                   </span>
                 </Link>
-                {selected && (
-                  <Link className={s.teamEditor} to={generatePath(ROUTES.teamEditor, { teamId: team.id })}
-                    aria-label={`Редактировать команду «${team.name}»`} title="Редактировать команду">
-                    <IconUiMenuDots3HRegular20 align="none" />
-                  </Link>
-                )}
+                <Link className={s.teamEditor} to={generatePath(ROUTES.teamEditor, { teamId: team.id })}
+                  aria-label={`Редактировать команду «${team.name}»`} title="Редактировать команду">
+                  <IconUiMenuDots3HRegular20 align="none" />
+                </Link>
                 </div>
               );
             })}

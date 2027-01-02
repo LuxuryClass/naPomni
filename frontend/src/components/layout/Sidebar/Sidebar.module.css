@@ -68,17 +68,26 @@
   border-radius: 12px;
 }
 
-.teamRow:has(.teamEditor) {
-  background: var(--surface);
-}
-
 .teamEditor {
   display: grid;
+  opacity: 0;
+  pointer-events: none;
   place-items: center;
   height: 36px;
   color: var(--text);
   background: var(--rail);
   border-radius: 5px;
+}
+
+.teamRow:hover,
+.teamRow:focus-within,
+.teamRow:has(.teamBtn[aria-current="page"]) {
+  background: var(--surface);
+
+  & .teamEditor {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .teamBtn {
@@ -98,9 +107,7 @@
   transition: background-color 0.2s ease;
 }
 
-.teamBtn:hover,
-.createTeam:hover,
-.teamBtn[aria-current="page"] {
+.createTeam:hover {
   background: var(--surface);
 }
 
@@ -253,6 +260,7 @@
 }
 
 .teamBtn:focus-visible,
+.teamEditor:focus-visible,
 .row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
