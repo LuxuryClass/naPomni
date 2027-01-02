@@ -9,7 +9,7 @@ if not exist "frontend\node_modules\.bin\vite.cmd" (
 docker compose -f deploy/docker-compose.yml up -d --build || goto failed
 
 cd frontend || goto failed
-call npm.cmd run dev -- --open --port 5173 --strictPort
+call npm.cmd run dev -- --host 
 if errorlevel 1 goto failed
 exit /b 0
 
